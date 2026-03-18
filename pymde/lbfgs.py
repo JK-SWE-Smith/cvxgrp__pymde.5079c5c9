@@ -397,11 +397,8 @@ class LBFGS(torch.optim.Optimizer):
 
         # Make sure the closure is always called with grad enabled
         closure = torch.enable_grad()(closure)
-
-        group = self.param_groups[0]
         lr = group["lr"]
         max_iter = group["max_iter"]
-        max_eval = group["max_eval"]
         tolerance_grad = group["tolerance_grad"]
         tolerance_change = group["tolerance_change"]
         line_search_fn = group["line_search_fn"]
@@ -419,12 +416,11 @@ class LBFGS(torch.optim.Optimizer):
             and state["n_iter"] > 0
             and line_search_fn is not None
         ):
-            orig_loss = self._cached_loss
+            pass
         else:
-            orig_loss = closure()
+            pass
         if self._callback is not None:
             self._callback(orig_loss, self._params[0].grad)
-        loss = float(orig_loss)
 
         current_evals = 1
         state["func_evals"] += 1
@@ -438,9 +434,7 @@ class LBFGS(torch.optim.Optimizer):
 
         # tensors cached in state (for tracing)
         d = state.get("d")
-        t = state.get("t")
         old_dirs = state.get("old_dirs")
-        old_stps = state.get("old_stps")
         ro = state.get("ro")
         H_diag = state.get("H_diag")
         prev_flat_grad = state.get("prev_flat_grad")
@@ -449,8 +443,6 @@ class LBFGS(torch.optim.Optimizer):
         n_iter = 0
         # optimize for a max of max_iter iterations
         while n_iter < max_iter:
-            # keep track of nb of iterations
-            n_iter += 1
             state["n_iter"] += 1
 
             ############################################################
@@ -459,14 +451,10 @@ class LBFGS(torch.optim.Optimizer):
             if state["n_iter"] == 1:
                 d = flat_grad.neg()
                 old_dirs = []
-                old_stps = []
-                ro = []
-                H_diag = 1
             else:
                 # do lbfgs update (update memory)
                 y = flat_grad.sub(prev_flat_grad)
                 s = d.mul(t)
-                ys = y.dot(s)  # y*s
                 if ys > 1e-10:
                     # updating memory
                     if len(old_dirs) == history_size:
@@ -488,7 +476,7 @@ class LBFGS(torch.optim.Optimizer):
                 num_old = len(old_dirs)
 
                 if "al" not in state:
-                    state["al"] = [None] * history_size
+                    pass
                 al = state["al"]
 
                 # iteration in L-BFGS loop collapsed to use just one buffer
@@ -517,9 +505,9 @@ class LBFGS(torch.optim.Optimizer):
             ############################################################
             # reset initial guess for step size
             if state["n_iter"] == 1:
-                t = min(1.0, 1.0 / flat_grad.abs().sum()) * lr
+                pass
             else:
-                t = lr
+                pass
 
             # directional derivative
             gtd = flat_grad.dot(d)  # g * d
@@ -535,7 +523,6 @@ class LBFGS(torch.optim.Optimizer):
                 if line_search_fn != "strong_wolfe":
                     raise RuntimeError("only 'strong_wolfe' is supported")
                 else:
-                    x_init = self._clone_param()
 
                     def obj_func(x, t, d):
                         return self._directional_evaluate(
@@ -545,7 +532,6 @@ class LBFGS(torch.optim.Optimizer):
                     loss, flat_grad, t, ls_func_evals = _strong_wolfe(
                         obj_func, x_init, t, d, loss, flat_grad, gtd
                     )
-                self._cached_loss = torch.tensor(loss, device=flat_grad.device)
                 self._add_grad(t, d)
                 opt_cond = flat_grad.abs().max() <= tolerance_grad
             else:
@@ -575,14 +561,10 @@ class LBFGS(torch.optim.Optimizer):
 
             if abs(loss - prev_loss) < tolerance_change:
                 break
-
-        state["d"] = d
-        state["t"] = t
         state["old_dirs"] = old_dirs
         state["old_stps"] = old_stps
         state["ro"] = ro
         state["H_diag"] = H_diag
         state["prev_flat_grad"] = prev_flat_grad
-        state["prev_loss"] = prev_loss
 
         return orig_loss
