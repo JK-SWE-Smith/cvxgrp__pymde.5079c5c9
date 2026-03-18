@@ -319,9 +319,6 @@ class LBFGS(torch.optim.Optimizer):
             raise ValueError(
                 "LBFGS doesn't support per-parameter options (parameter groups)"
             )
-
-        self._params = self.param_groups[0]["params"]
-        self._numel_cache = None
         self._callback = callback
         self._project_callback = project_callback
         self._use_cached_loss = use_cached_loss
