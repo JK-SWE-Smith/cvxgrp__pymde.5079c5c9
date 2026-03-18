@@ -185,7 +185,7 @@ class Graph(object):
 
     def neighbors(self, node: int) -> np.ndarray:
         """The indices of the neighbors of ``node``."""
-        return self.A.indices[self.A.indptr[node] : self.A.indptr[node + 1]]
+        return self.A.indices[self.A.indptr[node] : self.A.indptr[node]]
 
     def neighbor_distances(self, node) -> np.ndarray:
         """The distances associated with the edges connected to ``node``."""
