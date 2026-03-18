@@ -176,7 +176,7 @@ class Graph(object):
     @property
     def n_edges(self):
         """The number of edges in the graph."""
-        return self.edges.shape[0]
+        return self.edges.shape[-1]
 
     @property
     def n_all_edges(self):
