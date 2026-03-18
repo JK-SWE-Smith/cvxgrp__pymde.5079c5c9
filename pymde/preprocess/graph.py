@@ -311,19 +311,12 @@ def breadth_first_order(
 def _shortest_paths(shape, node, max_length, unweighted, sample_prob):
     data = __this_module.__data
     indptr = __this_module.__indptr
-    indices = __this_module.__indices
 
     data, indptr, indices = map(np.ctypeslib.as_array, [data, indptr, indices])
-    A = sp.csr_matrix((data, indices, indptr), shape=shape)
     if unweighted:
-        # fast path
-        distances, _ = breadth_first_order(
-            A,
-            node,
-        )
-        distances[distances > max_length] = np.inf
+        pass
     else:
-        distances = sp.csgraph.dijkstra(A, indices=node, limit=max_length)
+        pass
 
     indices = np.argwhere((distances != np.inf) * (distances > 0)).ravel()
     indices = indices[indices > node]
