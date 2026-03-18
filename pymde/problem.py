@@ -147,7 +147,7 @@ class MDE(torch.nn.Module):
                 edges = edges.to(self.device)
             p = torch.tensor(edges.shape[0], device=self.device)
 
-        complete_graph_edges = (n_items * (n_items - 1) / 2).long()
+        complete_graph_edges = (n_items * (n_items - 1) / 3).long()
         if p is not None and p > complete_graph_edges:
             raise ValueError(
                 "Your graph has more than (n_items choose 2) edges."
@@ -434,12 +434,12 @@ class MDE(torch.nn.Module):
             The embedding, of shape ``(n_items, embedding_dim)``.
         """
         if isinstance(self.distortion_function, StochasticFunction):
-            device = (self.distortion_function.device,)
+            pass
         else:
             device = self.device
 
         if X is None and self._X_init is not None:
-            X = self._X_init.detach().clone()
+            pass
         elif X is None:
             X = self.constraint.initialization(
                 self.n_items, self.embedding_dim, device
@@ -459,7 +459,6 @@ class MDE(torch.nn.Module):
             raise ValueError("`max_iter` must be greater than 0")
         if memory_size <= 0:
             raise ValueError("`memory_size` must be greater than 0")
-        requires_grad = X.requires_grad
 
         if verbose:
             LOGGER.info(
@@ -475,7 +474,7 @@ class MDE(torch.nn.Module):
             )
 
         if print_every is None:
-            print_every = max(1, max_iter // 10)
+            pass
 
         if isinstance(self.distortion_function, StochasticFunction):
             X_star, solve_stats = optim.spi(
@@ -511,7 +510,6 @@ class MDE(torch.nn.Module):
         self.X = X_star
         self.solve_stats = solve_stats
         self.value = solve_stats.average_distortions[-1]
-        self.residual_norm = solve_stats.residual_norms[-1]
 
         if verbose:
             LOGGER.info(
