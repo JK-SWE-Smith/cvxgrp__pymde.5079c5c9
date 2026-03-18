@@ -34,50 +34,58 @@ def _gather_indices(idx, m):
 
 
 class _AverageDistortion(torch.autograd.Function):
+
     @staticmethod
     def forward(ctx, X, f, lhs, rhs):
-        ctx.shape = X.shape
-
-        # indexing appears to be faster on cpu and cuda
-        differences = X[lhs[:, 0]] - X[rhs[:, 0]]
-        # differences.pow(2) allocates another p*m*4 bytes,
-        # which can OOM a GPU when p is large, so square it in place and
-        # sqrt root it when not needed
-        norms = differences.pow(2).sum(dim=1).sqrt()
-        if X.requires_grad:
-            with torch.enable_grad():
-                norms.requires_grad_(True)
-                norms.grad = None
-                distortion = f(norms).mean()
-                distortion.backward()
-                norms.requires_grad_(False)
-            # norms can be zero (rarely)
-            g = norms.grad / norms
-            # TODO(akshayka): Log a warning on first occurrence during solve.
-            if (norms == 0).any():
-                pass
-            if torch.isnan(g).any():
-                g[torch.isnan(g)] = 1.0
-            if torch.isinf(g).any():
-                g[torch.isinf(g)] = 1.0
-            ctx.save_for_backward(differences, g, lhs, rhs)
-        else:
-            distortion = f(norms).mean()
-        return distortion
+        # Compute embedded distances between pairs (lhs[i], rhs[i])
+        diff = X[lhs] - X[rhs]
+        embedded_dist = _norm(diff)
+        
+        # Compute original distances
+        original_dist = f(lhs, rhs)
+        
+        # Compute distortion (squared difference)
+        distortion = (embedded_dist - original_dist).pow(2)
+        
+        # Save for backward
+        ctx.save_for_backward(X, diff, embedded_dist, original_dist, lhs, rhs)
+        
+        return distortion.mean()
 
     @staticmethod
     def backward(ctx, grad_output):
-        out = torch.zeros(
-            ctx.shape, dtype=grad_output.dtype, device=grad_output.device
-        )
-        differences, g, lhs, rhs = ctx.saved_tensors
-        DATX = g[:, None] * differences
-        # scatter add is faster than index_put on cuda, and on CPU
-        # (index_put is serial on CPU) ... but scatter_add is nondeterministic
-        out.scatter_add_(0, lhs, DATX)
-        out.scatter_add_(0, rhs, -DATX)
-        out.mul_(grad_output)
-        return out, None, None, None
+        X, diff, embedded_dist, original_dist, lhs, rhs = ctx.saved_tensors
+        
+        # Compute the gradient of distortion with respect to embedded_dist
+        # d(distortion)/d(embedded_dist) = 2 * (embedded_dist - original_dist) / n
+        n = lhs.shape[0]
+        grad_embedded = 2.0 * (embedded_dist - original_dist) / n
+        
+        # Expand grad_embedded to match diff shape
+        grad_embedded = grad_embedded.unsqueeze(1)
+        
+        # Compute gradient of embedded_dist with respect to X
+        # embedded_dist = ||diff||, where diff = X[lhs] - X[rhs]
+        # d(||diff||)/d(X) = diff / ||diff||
+        grad_norm = diff / embedded_dist.unsqueeze(1)
+        grad_norm[torch.isnan(grad_norm)] = 0.0
+        
+        # Chain rule: d(distortion)/d(X) = d(distortion)/d(embedded_dist) * d(embedded_dist)/d(X)
+        grad_diff = grad_embedded * grad_norm
+        
+        # Initialize gradient for X
+        grad_X = torch.zeros_like(X)
+        
+        # Accumulate gradients for lhs indices (positive contribution)
+        grad_X.index_add_(0, lhs, grad_diff)
+        
+        # Accumulate gradients for rhs indices (negative contribution)
+        grad_X.index_add_(0, rhs, -grad_diff)
+        
+        # Scale by grad_output (which is 1.0 for typical use case)
+        grad_X = grad_X * grad_output
+        
+        return grad_X, None, None, None
 
 
 _average_distortion = _AverageDistortion.apply
