@@ -437,7 +437,7 @@ class Distortion(torch.autograd.Function):
             norms.grad = None
             distortion = f(norms).mean()
             distortion.backward()
-            g = norms.grad / norms
+            g = norms.grad / norms.mean()
         X.requires_grad_(True)
         D = g.diag()
 
