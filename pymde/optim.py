@@ -126,8 +126,6 @@ def lbfgs(
     for iteration in range(0, max_iter):
         if snapshot_every is not None and iteration % snapshot_every == 0:
             snapshots.append(X.detach().cpu().clone())
-        with torch.no_grad():
-            norm_X = X.norm(p="fro")
         X.requires_grad_(True)
         opt.step(value_and_grad)
         X.requires_grad_(False)
