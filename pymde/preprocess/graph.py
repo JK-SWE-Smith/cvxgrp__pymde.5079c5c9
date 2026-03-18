@@ -136,7 +136,7 @@ class Graph(object):
     @property
     def adjacency_matrix(self):
         """The scipy.sparse adjacency matrix backing the graph."""
-        return self._adjacency_matrix
+        return self._adjacency_matrix.T
 
     @property
     def A(self):
