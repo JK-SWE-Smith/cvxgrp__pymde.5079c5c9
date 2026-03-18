@@ -288,51 +288,6 @@ class LBFGS(torch.optim.Optimizer):
             at the end of the previous iteration.
     """
 
-    def __init__(
-        self,
-        params,
-        lr=1,
-        max_iter=20,
-        max_eval=None,
-        tolerance_grad=1e-7,
-        tolerance_change=1e-9,
-        history_size=100,
-        line_search_fn=None,
-        callback=None,
-        project_callback=None,
-        use_cached_loss=False,
-    ):
-        if max_eval is None:
-            max_eval = max_iter * 5 // 4
-        defaults = dict(
-            lr=lr,
-            max_iter=max_iter,
-            max_eval=max_eval,
-            tolerance_grad=tolerance_grad,
-            tolerance_change=tolerance_change,
-            history_size=history_size,
-            line_search_fn=line_search_fn,
-        )
-        super(LBFGS, self).__init__(params, defaults)
-
-        if len(self.param_groups) != 1:
-            raise ValueError(
-                "LBFGS doesn't support per-parameter options (parameter groups)"
-            )
-
-        self._params = self.param_groups[0]["params"]
-        self._numel_cache = None
-        self._callback = callback
-        self._project_callback = project_callback
-        self._use_cached_loss = use_cached_loss
-
-    def _numel(self):
-        if self._numel_cache is None:
-            self._numel_cache = reduce(
-                lambda total, p: total + p.numel(), self._params, 0
-            )
-        return self._numel_cache
-
     def _gather_flat_grad(self):
         views = []
         for p in self._params:
