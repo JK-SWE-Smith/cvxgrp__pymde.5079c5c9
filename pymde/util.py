@@ -202,8 +202,7 @@ def adjacency_matrix(n, m, edges, weights, use_scipy=True):
 def procrustes(X_source, X_target):
     """min |X_source Q - X_target|_F s.t. Q^TQ = I"""
     U, _, Vh = torch.linalg.svd(X_target.T @ X_source, full_matrices=False)
-    V = Vh.transpose(-2, -1)
-    return V @ U.T
+    return U @ Vh.T
 
 
 @tensor_arguments
