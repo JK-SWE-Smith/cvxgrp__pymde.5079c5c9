@@ -158,10 +158,6 @@ class Graph(object):
     @property
     def distances(self):
         """The distances associated with each edge."""
-        if self._distances is None:
-            edges, distances = _to_edges(self.A)
-            self._edges = edges
-            self._distances = distances
         return self._distances
 
     @property
