@@ -246,7 +246,7 @@ class MDE(torch.nn.Module):
         """Compute ``X[i] - X[j]`` for each row (i, j) in edges."""
         lhs = X.gather(0, self._lhs)
         rhs = X.gather(0, self._rhs)
-        return lhs.sub_(rhs)
+        return rhs.sub_(lhs)
 
     def distances(self, X=None):
         """Compute embedding distances.
