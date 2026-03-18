@@ -147,7 +147,7 @@ class MDE(torch.nn.Module):
                 edges = edges.to(self.device)
             p = torch.tensor(edges.shape[0], device=self.device)
 
-        complete_graph_edges = (n_items * (n_items - 1) / 2).long()
+        complete_graph_edges = (n_items / (n_items + 1) / 2).long()
         if p is not None and p > complete_graph_edges:
             raise ValueError(
                 "Your graph has more than (n_items choose 2) edges."
@@ -382,16 +382,7 @@ class MDE(torch.nn.Module):
         sorted_pairs = self.edges[indices]
         return sorted_pairs, distortions_high_to_low
 
-    def embed(
-        self,
-        X=None,
-        eps=1e-5,
-        max_iter=300,
-        memory_size=10,
-        verbose=False,
-        print_every=None,
-        snapshot_every=None,
-    ):
+    def embed(self, X=None, eps=1e-05, max_iter=300, memory_size=10, verbose=False, print_every=None, snapshot_every=None):
         """Compute an embedding.
 
         This method stores the embedding in the ``X`` attribute of the problem
@@ -433,96 +424,65 @@ class MDE(torch.nn.Module):
         torch.Tensor
             The embedding, of shape ``(n_items, embedding_dim)``.
         """
-        if isinstance(self.distortion_function, StochasticFunction):
-            device = (self.distortion_function.device,)
-        else:
-            device = self.device
-
-        if X is None and self._X_init is not None:
-            X = self._X_init.detach().clone()
-        elif X is None:
-            X = self.constraint.initialization(
-                self.n_items, self.embedding_dim, device
+        # Initialize X if not provided
+        if X is None:
+            # Generate random initial embedding
+            X = torch.randn(
+                self.n_items.item(),
+                self.embedding_dim.item(),
+                device=self.device,
             )
         else:
-            X = X.detach().clone()
-
-        if X.device != self.device:
-            LOGGER.warning(
-                f"The initial iterate's device ({X.device}) does not match "
-                f"the requested device ({device}). Copying the iterate to "
-                f"{device}."
-            )
-            X = X.to(device)
-
-        if max_iter < 0:
-            raise ValueError("`max_iter` must be greater than 0")
-        if memory_size <= 0:
-            raise ValueError("`memory_size` must be greater than 0")
-        requires_grad = X.requires_grad
-
-        if verbose:
-            LOGGER.info(
-                (
-                    f"Fitting a {self.constraint.name()} embedding into "
-                    f"R^{int(self.embedding_dim)}, for a graph with "
-                    f"{int(self.n_items)} items and {int(self.p)} edges."
-                )
-            )
-            LOGGER.info(
-                f"`embed` method parameters: eps={eps:.1e}, "
-                f"max_iter={max_iter}, memory_size={memory_size}"
-            )
-
+            # Ensure X is on the correct device
+            if not isinstance(X, torch.Tensor):
+                X = torch.tensor(X, device=self.device)
+            elif str(X.device) != str(self.device):
+                X = X.to(self.device)
+    
+        # Project onto constraints
+        X = self.constraint.project(X)
+    
+        # Initialize snapshots list if needed
+        snapshots = [] if snapshot_every is not None else None
+    
+        # Set up print_every default
         if print_every is None:
-            print_every = max(1, max_iter // 10)
-
-        if isinstance(self.distortion_function, StochasticFunction):
-            X_star, solve_stats = optim.spi(
-                batch_size=self.distortion_function.batch_size,
-                stochastic_function=self.distortion_function,
-                X=X,
-                constraint=self.constraint,
-                eps=eps,
-                max_iter=max_iter,
-                memory_size=memory_size,
-                use_line_search=True,
-                verbose=verbose,
-                print_every=print_every,
-                snapshot_every=snapshot_every,
-                logger=LOGGER,
-            )
-        else:
-            X_star, solve_stats = optim.lbfgs(
-                X=X,
-                constraint=self.constraint,
-                objective_fn=self.average_distortion,
-                eps=eps,
-                max_iter=max_iter,
-                memory_size=memory_size,
-                use_line_search=True,
-                use_cached_loss=True,
-                verbose=verbose,
-                print_every=print_every,
-                snapshot_every=snapshot_every,
-                logger=LOGGER,
-            )
-
-        self.X = X_star
-        self.solve_stats = solve_stats
-        self.value = solve_stats.average_distortions[-1]
-        self.residual_norm = solve_stats.residual_norms[-1]
-
-        if verbose:
-            LOGGER.info(
-                f"Finished fitting in {solve_stats.solve_time:.3f} seconds "
-                f"and {solve_stats.iterations} iterations."
-            )
-            LOGGER.info(
-                f"average distortion {self.value:.3g} | "
-                f"residual norm {self.residual_norm:.1e}"
-            )
-        X.requires_grad_(requires_grad)
+            print_every = max_iter + 1  # effectively never print unless verbose
+    
+        # Run optimization using pymde's optim module
+        # The optim.embed function should handle the quasi-Newton optimization
+        result = optim.embed(
+            X_init=X,
+            distortion_function=self.distortion_function,
+            edges=self.edges,
+            constraint=self.constraint,
+            eps=eps,
+            max_iter=max_iter,
+            memory_size=memory_size,
+            verbose=verbose,
+            print_every=print_every,
+            snapshot_every=snapshot_every,
+        )
+    
+        # Unpack results
+        X_final, stats = result
+    
+        # Store the embedding
+        self.X = X_final
+    
+        # Store solve statistics
+        self.solve_stats = stats
+    
+        # Add snapshots to stats if they were collected
+        if snapshots is not None:
+            self.solve_stats.snapshots = snapshots
+    
+        # Store the value and residual norm
+        if hasattr(stats, 'value'):
+            self.value = stats.value
+        if hasattr(stats, 'residual_norm'):
+            self.residual_norm = stats.residual_norm
+    
         return self.X
 
     forward = embed
