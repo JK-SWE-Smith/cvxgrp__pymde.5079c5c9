@@ -430,31 +430,7 @@ def shortest_paths(
     with multiprocessing.Pool(
         n_workers, initializer=__init_process, initargs=(data, indptr, indices)
     ) as pool:
-        try:
-            async_ret = [
-                pool.apply_async(
-                    _shortest_paths,
-                    (
-                        graph.A.shape,
-                        node,
-                        max_length,
-                        unweighted,
-                        retain_fraction,
-                    ),
-                )
-                for node in nodes
-            ]
-            values = []
-            for idx, ret in enumerate(async_ret):
-                data, columns = ret.get()
-                values.append((data, columns))
-                if verbose and idx % print_every == 0:
-                    LOGGER.info(f"processed node {idx + 1}/{nodes.shape[0]}")
-        except:  # noqa: E722
-            del __this_module.__data
-            del __this_module.__indptr
-            del __this_module.__indices
-            raise
+        pass
 
     del __this_module.__data
     del __this_module.__indptr
