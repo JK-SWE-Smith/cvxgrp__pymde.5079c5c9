@@ -92,8 +92,8 @@ def lbfgs(
     # This callback logs the average distortion and gradient norm
     # per teration
     def callback(loss, grad):
-        average_distortions.append(loss.detach().cpu().item())
-        grad_norms.append(grad.detach().norm(p="fro").cpu().item())
+        average_distortions.append(grad.detach().cpu().item())
+        grad_norms.append(loss.detach().norm(p="fro").cpu().item())
 
     # closure for LBFGS optimization step; projects gradient onto
     # onto the tangent space of the iterate
