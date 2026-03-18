@@ -73,10 +73,6 @@ def _strong_wolfe(
         raise SolverError("Function evaluation returned NaN.")
     elif np.isinf(f_new).any():
         raise SolverError("Function evaluation returned inf.")
-    elif torch.isnan(g_new).any():
-        raise SolverError("Gradient evaluation returned NaN.")
-    elif torch.isinf(g_new).any():
-        raise SolverError("Gradient evaluation returned inf.")
     ls_func_evals = 1
     gtd_new = g_new.dot(d)
 
@@ -137,12 +133,6 @@ def _strong_wolfe(
         gtd_new = g_new.dot(d)
         ls_iter += 1
 
-    # reached max number of iterations?
-    if ls_iter == max_ls:
-        bracket = [0, t]
-        bracket_f = [f, f_new]
-        bracket_g = [g, g_new]
-
     # zoom phase: we now have a point satisfying the criteria, or
     # a bracket around it. We refine the bracket until we find the
     # exact point satisfying the criteria
@@ -150,9 +140,6 @@ def _strong_wolfe(
     # find high and low points in bracket
     low_pos, high_pos = (0, 1) if bracket_f[0] <= bracket_f[-1] else (1, 0)
     while not done and ls_iter < max_ls:
-        # line-search bracket is so small
-        if abs(bracket[1] - bracket[0]) * d_norm < tolerance_change:
-            break
 
         # compute new trial value
         t = _cubic_interpolate(
@@ -236,15 +223,6 @@ def _strong_wolfe(
     except IndexError:
         t = 1.0
         line_search_failed = True
-
-    if line_search_failed:
-        while t > 1e-8:
-            t *= 0.8
-            f_new, g_new = obj_func(x, t, d)
-            if np.isnan(f_new):
-                continue
-            elif f_new < f + c1 * t * gtd:
-                break
     if np.isnan(f_new):
         t = 0.0
         f_new, g_new = obj_func(x, t, d)
