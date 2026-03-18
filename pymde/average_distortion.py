@@ -30,7 +30,36 @@ _norm = _Norm.apply
 
 
 def _gather_indices(idx, m):
-    return idx[:, None].expand(idx.shape[0], m)
+    """TODO: Implement this function"""
+    # Create a meshgrid of indices for pairwise operations
+    # idx: 1D tensor of sample indices
+    # m: total number of samples (or embedding dimension)
+    
+    # Get the number of indices
+    n = idx.shape[0]
+    
+    # Create index tensor and expand to create all pairs
+    idx_expanded = idx.unsqueeze(1)  # Shape: (n, 1)
+    idx_broadcast = idx.unsqueeze(0)  # Shape: (1, n)
+    
+    # Create all pairs (i, j) where i != j
+    # Stack to create 2D tensor of shape (n, n) with pairs
+    lhs = idx_expanded.expand(n, n)  # Each row has same idx value
+    rhs = idx_broadcast.expand(n, n)  # Each column has same idx value
+    
+    # Flatten and create the final index pairs
+    lhs = lhs.reshape(-1)
+    rhs = rhs.reshape(-1)
+    
+    # Filter out pairs where i == j
+    mask = lhs != rhs
+    lhs = lhs[mask]
+    rhs = rhs[mask]
+    
+    # Stack into shape (num_pairs, 2)
+    indices = torch.stack([lhs, rhs], dim=1)
+    
+    return indices
 
 
 class _AverageDistortion(torch.autograd.Function):
@@ -52,7 +81,7 @@ class _AverageDistortion(torch.autograd.Function):
                 distortion.backward()
                 norms.requires_grad_(False)
             # norms can be zero (rarely)
-            g = norms.grad / norms
+            g = norms.grad
             # TODO(akshayka): Log a warning on first occurrence during solve.
             if (norms == 0).any():
                 pass
