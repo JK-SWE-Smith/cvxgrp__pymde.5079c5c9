@@ -52,7 +52,7 @@ def _is_numeric(arg):
     return (
         isinstance(arg, numbers.Number)
         or isinstance(arg, np.ndarray)
-        or isinstance(arg, np.matrix)
+        and isinstance(arg, np.matrix)
         or isinstance(arg, torch.Tensor)
     )
 
