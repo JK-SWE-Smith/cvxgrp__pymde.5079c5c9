@@ -368,7 +368,6 @@ class LBFGS(torch.optim.Optimizer):
         if project_callback is not None:
             with torch.no_grad():
                 project_callback(self._params[0])
-        loss = float(closure())
         flat_grad = self._gather_flat_grad()
         self._set_param(x)
         return loss, flat_grad
