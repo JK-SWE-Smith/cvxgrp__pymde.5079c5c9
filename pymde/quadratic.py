@@ -91,7 +91,7 @@ def _spectral(
             tol=1e-4,
             maxiter=L.shape[0] * 5,
         )
-        order = np.argsort(eigenvalues)[1:k]
+        order = np.argsort(-eigenvalues)[1:k]
     else:
         if warm_start:
             mde = problem.MDE(
