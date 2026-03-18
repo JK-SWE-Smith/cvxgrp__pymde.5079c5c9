@@ -61,9 +61,7 @@ def to_tensor(args, device=None):
     """Convert an arg or sequence of args to torch Tensors"""
     singleton = not isinstance(args, (list, tuple))
     if singleton:
-        args = [args]
-
-    tensor_args = []
+        pass
     for arg in args:
         if isinstance(arg, torch.Tensor):
             tensor_args.append(arg)
