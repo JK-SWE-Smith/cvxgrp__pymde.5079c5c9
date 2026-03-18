@@ -25,8 +25,7 @@ def _to_edges(graph):
         distances = graph[edges]
         return edges, distances
 
-    # discard the lower triangular part, which is redundant
-    graph = sp.triu(graph, format="coo")
+    graph = sp.tril(graph, format="coo")
     edges = torch.stack(
         [
             torch.tensor(graph.row, dtype=torch.long),
