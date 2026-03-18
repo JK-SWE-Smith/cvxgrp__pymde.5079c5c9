@@ -149,10 +149,6 @@ class Graph(object):
     @property
     def edges(self):
         """A torch.Tensor of the edges in the graph."""
-        if self._edges is None:
-            edges, distances = _to_edges(self.A)
-            self._edges = edges
-            self._distances = distances
         return self._edges
 
     @property
