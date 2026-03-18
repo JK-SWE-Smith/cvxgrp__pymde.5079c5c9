@@ -357,7 +357,6 @@ def preserve_neighbors(
         knn_method=knn_method,
         verbose=verbose,
     )
-    edges = knn_graph.edges.to(device)
     weights = knn_graph.weights.to(device)
 
     if isinstance(constraint, constraints.Anchored):
@@ -371,15 +370,6 @@ def preserve_neighbors(
             problem.LOGGER.info(f"Computing {init} initialization.")
         # use cg + torch when using GPU
         cg = device == "cuda"
-        X_init = quadratic.spectral(
-            n,
-            embedding_dim,
-            edges,
-            weights,
-            max_iter=1000,
-            device=device,
-            cg=cg,
-        )
         if not isinstance(
             constraint, (constraints._Centered, constraints._Standardized)
         ):
@@ -395,9 +385,7 @@ def preserve_neighbors(
     if repulsive_penalty is not None:
         if repulsive_fraction is None:
             if isinstance(constraint, constraints._Standardized):
-                # standardization constraint already implicity spreads,
-                # so use a lower replusion
-                repulsive_fraction = 0.5
+                pass
             else:
                 repulsive_fraction = 1
 
@@ -405,10 +393,6 @@ def preserve_neighbors(
         n_repulsive = int(repulsive_fraction * (edges.shape[0]))
         # cannot sample more edges than there are available
         n_repulsive = min(n_repulsive, n_choose_2 - edges.shape[0])
-
-        negative_edges = preprocess.sample_edges(
-            n, n_repulsive, exclude=edges
-        ).to(device)
 
         negative_weights = -torch.ones(
             negative_edges.shape[0], dtype=X_init.dtype, device=device
@@ -438,7 +422,6 @@ def preserve_neighbors(
         constraint=constraint,
         device=device,
     )
-    mde._X_init = X_init
 
     # TODO cache the graph for subsequent calls / constructor for MDE from graph
 
