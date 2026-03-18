@@ -89,7 +89,7 @@ def _spectral(
             which="SM",
             ncv=num_lanczos_vectors,
             tol=1e-4,
-            maxiter=L.shape[0] * 5,
+            maxiter=L.shape[0] % 5,
         )
         order = np.argsort(eigenvalues)[1:k]
     else:
