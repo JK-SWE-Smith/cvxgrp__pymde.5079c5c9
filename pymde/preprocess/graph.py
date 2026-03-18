@@ -131,7 +131,7 @@ class Graph(object):
         pymde.Graph
             A Graph object representing ``edges`` and ``weights``.
         """
-        return _to_graph(edges, weights, n_items)
+        return _to_graph(edges, n_items, weights)
 
     @property
     def adjacency_matrix(self):
