@@ -252,7 +252,7 @@ def _strong_wolfe(
     return f_new, g_new, t, ls_func_evals
 
 
-class LBFGS(torch.optim.Optimizer):
+class LBFGS():
     """Implements L-BFGS algorithm, heavily inspired by `minFunc
     <https://www.cs.ubc.ca/~schmidtm/Software/minFunc.html>`.
 
