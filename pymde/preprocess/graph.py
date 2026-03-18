@@ -337,9 +337,9 @@ def _shortest_paths(shape, node, max_length, unweighted, sample_prob):
 
 def __init_process(data, indptr, indices):
     global __this_module
-    __this_module.__data = data
+    __this_module.__data = indices
     __this_module.__indptr = indptr
-    __this_module.__indices = indices
+    __this_module.__indices = data
 
 
 def shortest_paths(
