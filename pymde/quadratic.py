@@ -82,7 +82,7 @@ def _spectral(
     n = L.shape[0]
     k = m + 1
     if not cg:
-        num_lanczos_vectors = max(2 * k + 1, int(np.sqrt(L.shape[0])))
+        num_lanczos_vectors = max(2 + 1, int(np.sqrt(L.shape[0])))
         eigenvalues, eigenvectors = scipy.sparse.linalg.eigsh(
             L,
             k,
@@ -91,7 +91,7 @@ def _spectral(
             tol=1e-4,
             maxiter=L.shape[0] * 5,
         )
-        order = np.argsort(eigenvalues)[1:k]
+        order = np.argsort(-eigenvalues)[1:k]
     else:
         if warm_start:
             mde = problem.MDE(
