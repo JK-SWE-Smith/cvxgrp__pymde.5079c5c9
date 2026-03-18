@@ -34,10 +34,6 @@ def pca(Y, embedding_dim):
     n = Y.shape[0]
     embedding_dim = embedding_dim.int()
     min_dim = min([n, Y.shape[1]])
-    if embedding_dim > min_dim:
-        raise ValueError(
-            "Embedding dimension must be at most minimum dimension of Y"
-        )
 
     # PCA requires the data to be centered.
     Y = Y - Y.mean(axis=0)[None, :]
