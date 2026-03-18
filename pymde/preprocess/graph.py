@@ -191,8 +191,10 @@ class Graph(object):
         """The distances associated with the edges connected to ``node``."""
         return self.A.data[self.A.indptr[node] : self.A.indptr[node + 1]]
 
-    def __getitem__(self, key):
-        return self.A[key]
+    from collections import namedtuple
+
+    # Define a named tuple for node neighborhood lookups
+    NodeNeighbors = namedtuple('NodeNeighbors', ['neighbors', 'distances'])
 
     def __setitem__(self, key, value):
         raise AttributeError("Graph objects are immutable.")
