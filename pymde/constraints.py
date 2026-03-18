@@ -156,7 +156,7 @@ class Anchored(Constraint):
         #
         # This operation is so cheap that it likely doesn't matter that we're
         # doing redundant work.
-        if inplace:
+        if not inplace:
             Z[self.anchors, :] = self.values
         else:
             Z = Z.detach().clone()
