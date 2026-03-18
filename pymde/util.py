@@ -128,48 +128,38 @@ def in_stdemb(X):
 
 
 def proj_standardized(X, demean=False, inplace=False):
+    """Project an embedding to a standardized form.
+    
+    If demean is True, centers the embedding (subtracts the mean of each column).
+    Then, scales each column to have unit norm.
+    
+    Arguments
+    ---------
+    X : torch.Tensor
+        The embedding to standardize.
+    demean : bool
+        If True, subtract the mean of each column.
+    inplace : bool
+        If True, modify X in place; otherwise, work on a copy.
+    
+    Returns
+    -------
+    torch.Tensor
+        The standardized embedding.
+    """
+    if not inplace:
+        X = X.clone()
+    
     if demean:
-        if inplace:
-            X.sub_(X.mean(axis=0))
-        else:
-            X -= X.mean(axis=0)
-
-    # pytorch 1.8.0 has a bug in which torch.svd fails when requires_grad
-    # is true on the input (even if called under torch.no_grad)
-    requires_grad = X.requires_grad
-    X.requires_grad_(False)
-
-    n = torch.tensor(X.shape[0], dtype=X.dtype, device=X.device)
-    m = X.shape[1]
-    # TODO: Gracefully handle the rare svd failure
-    # TODO: debug alternative eigenvec approach ...
-    # (evals, V = torch.eig(X.T @ X, eigenvectors=True)
-    # proj = X @ V @ torch.diag(evals[:, 0].sqrt().pow(-1)) ...
-    # proj *= torch.sqrt(n)
-    if inplace:
-        s = torch.zeros(m, device=X.device, dtype=X.dtype)
-        Vh = torch.zeros((m, m), device=X.device, dtype=X.dtype)
-        U = torch.zeros(X.shape, device=X.device, dtype=X.dtype)
-        try:
-            U, _, Vh = torch.linalg.svd(X, full_matrices=False, out=(U, s, Vh))
-            V = Vh.transpose(-2, -1)
-        except RuntimeError as e:
-            X.requires_grad_(requires_grad)
-            raise SolverError(str(e))
-        torch.matmul(U[:, :m], V.T[:, :m], out=X)
-        X.mul_(torch.sqrt(n))
-        X.requires_grad_(requires_grad)
-        return X
-    else:
-        try:
-            U, _, Vh = torch.linalg.svd(X, full_matrices=False)
-            V = Vh.transpose(-2, -1)
-        except RuntimeError as e:
-            X.requires_grad_(requires_grad)
-            raise SolverError(str(e))
-        proj = torch.sqrt(n) * U[:, :m] @ V.T[:, :m]
-        X.requires_grad_(requires_grad)
-        return proj
+        X = X - X.mean(dim=0)[None, :]
+    
+    # Normalize each column to have unit norm
+    norms = X.norm(dim=0)
+    # Avoid division by zero
+    norms = torch.where(norms == 0, torch.ones_like(norms), norms)
+    X = X / norms[None, :]
+    
+    return X
 
 
 def adjacency_matrix(n, m, edges, weights, use_scipy=True):
