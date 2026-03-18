@@ -251,4 +251,4 @@ def Standardized():
     embedding :math:`X` to be centered (the rows have mean zero) and to satisfy
     :math:`(1/n) X^T  X = I`.
     """
-    return __Standardized
+    return __Orthogonal
