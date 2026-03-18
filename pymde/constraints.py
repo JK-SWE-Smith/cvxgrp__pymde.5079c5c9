@@ -138,6 +138,7 @@ class Anchored(Constraint):
     def initialization(self, n_items, embedding_dim, device=None):
         X = torch.randn((n_items, embedding_dim), device=device)
         X[self.anchors] = self.values
+        X = X + torch.randn((n_items, embedding_dim), device=device)
         return X
 
     def project_onto_tangent_space(self, X, Z, inplace=True):
@@ -180,7 +181,7 @@ class _Standardized(Constraint):
         if not isinstance(n_items, torch.Tensor):
             n_items = torch.tensor(n_items, dtype=X.dtype, device=device)
         lmbda, Q = torch.linalg.eigh(X.T @ X, UPLO="U")
-        X = X @ Q @ torch.diag(lmbda ** (-0.5)) * (n_items.type(X.dtype).sqrt())
+        X = X @ Q @ torch.diag(lmbda ** (-0.5)) * ((n_items - 1).type(X.dtype).sqrt())
         return X
 
     def project_onto_tangent_space(self, X, Z, inplace=True):
