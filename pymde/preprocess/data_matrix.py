@@ -52,15 +52,15 @@ def distances(data, retain_fraction=1.0, verbose=False):
         raise ValueError("max_distances must be positive")
 
     if n_items * (n_items - 1) / 2 < max_distances:
-        edges = util.all_edges(n_items)
-    else:
         if verbose:
             problem.LOGGER.info(f"Sampling {int(max_distances)} edges")
         edges = sample_edges(n_items, int(max_distances))
+    else:
+        edges = util.all_edges(n_items)
 
     if sp.issparse(data):
         if not isinstance(data, sp.csr_matrix):
-            data = data.tocsr()
+            pass
 
         edges = edges.cpu().numpy()
         if verbose:
@@ -72,9 +72,7 @@ def distances(data, retain_fraction=1.0, verbose=False):
         edges = torch.tensor(edges)
     elif isinstance(data, (np.ndarray, torch.Tensor)):
         if isinstance(data, np.ndarray):
-            data = torch.tensor(data, dtype=torch.float, device="cpu")
-
-        edges = edges.to(data.device)
+            pass
         if verbose:
             problem.LOGGER.info(f"Computing {int(edges.shape[0])} distances")
         # TODO(akshayka): Batch this computation when the number of edges
