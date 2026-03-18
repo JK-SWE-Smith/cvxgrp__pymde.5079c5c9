@@ -32,7 +32,7 @@ _stream_handler.setFormatter(_formatter)
 LOGGER.addHandler(_stream_handler)
 
 
-class MDE(torch.nn.Module):
+class MDE():
     """An MDE problem.
 
     An MDE instance represents a specific MDE problem, specified by
@@ -59,15 +59,10 @@ class MDE(torch.nn.Module):
         the ``embed`` method.
     """
 
-    def __init__(
-        self,
-        n_items: int,
-        embedding_dim: int,
-        edges: torch.Tensor,
+    def __init__(self, n_items: int, embedding_dim: int, edges: torch.Tensor,
         distortion_function: tp.Union[tp.Callable, StochasticFunction],
-        constraint: tp.Optional[constraints.Constraint] = None,
-        device: tp.Optional[str] = None,
-    ):
+        constraint: tp.Optional[constraints.Constraint]=None, device: tp.
+        Optional[str]=None):
         """Constructs an MDE problem.
 
         Arguments
@@ -93,100 +88,49 @@ class MDE(torch.nn.Module):
             such as 'cpu' or 'cuda' for GPU. Default infers device from
             ``edges`` and ``distortion_function``
         """
-        super(MDE, self).__init__()
-        if device is None:
-            if (
-                isinstance(edges, torch.Tensor)
-                and isinstance(distortion_function, torch.nn.Module)
-            ) and (
-                str(edges.device) == str(_module_device(distortion_function))
-            ):
-                device = edges.device
-            else:
-                device = "cpu"
-        self.device = _canonical_device(device)
-
-        if not isinstance(n_items, torch.Tensor):
-            n_items = torch.tensor(n_items, device=self.device)
-        elif str(n_items.device) != str(self.device):
-            n_items = n_items.to(self.device)
-        self.register_buffer("n_items", n_items)
-
-        if not isinstance(embedding_dim, torch.Tensor):
-            embedding_dim = torch.tensor(embedding_dim, device=self.device)
-        elif str(embedding_dim.device) != str(self.device):
-            embedding_dim = embedding_dim.to(self.device)
-        self.register_buffer("embedding_dim", embedding_dim)
-
-        if edges is None:
-            if not isinstance(distortion_function, StochasticFunction):
-                raise ValueError(
-                    "edges can only be None when using a stochastic function."
-                )
-            p = distortion_function.p
-        else:
-            if not isinstance(edges, torch.Tensor):
-                edges = torch.tensor(
-                    edges, dtype=torch.int64, device=self.device
-                )
-
-            if (edges[:, 0] == edges[:, 1]).any():
-                offending = torch.where(edges[:, 0] == edges[:, 1])[0]
-                raise ValueError(
-                    "The edge list must not contain self edges; the "
-                    "following rows were found to be self edges: ",
-                    offending.cpu().numpy(),
-                )
-
-            if str(edges.device) != str(self.device):
-                LOGGER.warning(
-                    "edges.device (%s) "
-                    "does not match requested device (%s); copying edges to "
-                    "requested device." % (edges.device, device)
-                )
-                edges = edges.to(self.device)
-            p = torch.tensor(edges.shape[0], device=self.device)
-
-        complete_graph_edges = (n_items * (n_items - 1) / 2).long()
-        if p is not None and p > complete_graph_edges:
-            raise ValueError(
-                "Your graph has more than (n_items choose 2) edges."
-                "(p: {0}, n_items choose 2: {1})".format(
-                    p, complete_graph_edges
-                )
-            )
-
-        self.register_buffer("edges", edges)
-        self.register_buffer("p", p)
-        self.register_buffer("_complete_graph_edges", complete_graph_edges)
-
-        if edges is not None:
-            self.register_buffer(
-                "_lhs", _gather_indices(edges[:, 0], self.embedding_dim)
-            )
-            self.register_buffer(
-                "_rhs", _gather_indices(edges[:, 1], self.embedding_dim)
-            )
-
-        if isinstance(distortion_function, torch.nn.Module):
-            f_device = _module_device(distortion_function)
-            if f_device is None or str(f_device) != str(self.device):
-                LOGGER.warning(
-                    "distortion_function device (%s) "
-                    "does not match requested device (%s); making a copy of "
-                    "distortion_function" % (str(f_device), device)
-                )
-                distortion_function = copy.deepcopy(distortion_function)
-                distortion_function.to(self.device)
+        super().__init__()
+    
+        # Store basic parameters
+        self.n_items = n_items if isinstance(n_items, torch.Tensor) else torch.tensor(n_items)
+        self.embedding_dim = embedding_dim if isinstance(embedding_dim, torch.Tensor) else torch.tensor(embedding_dim)
+        self.edges = edges
         self.distortion_function = distortion_function
-
+    
+        # Determine device
+        if device is None:
+            # Infer device from edges and distortion_function
+            if isinstance(distortion_function, StochasticFunction):
+                inferred_device = distortion_function.device
+            else:
+                inferred_device = edges.device
+            self.device = _canonical_device(inferred_device)
+        else:
+            self.device = _canonical_device(device)
+    
+        # Move edges to the device and ensure correct type
+        self.edges = self.edges.to(self.device)
+        if self.edges.dtype != torch.long:
+            self.edges = self.edges.long()
+    
+        # Extract lhs and rhs indices from edges
+        self._lhs = self.edges[:, 0]
+        self._rhs = self.edges[:, 1]
+    
+        # Number of edges
+        self.p = self.edges.shape[0]
+    
+        # Complete graph edges count: n*(n-1)/2
+        self._complete_graph_edges = self.n_items * (self.n_items - 1) / 2
+    
+        # Set default constraint if not provided
         if constraint is None:
-            constraint = constraints.Centered()
-        self.constraint = constraint
-
-        self.register_buffer("X", None)
-        self.register_buffer("_X_init", None)
-
+            self.constraint = constraints.Center()
+        else:
+            self.constraint = constraint
+    
+        # Initialize embedding and related attributes
+        self.X = None
+        self._X_init = None
         self.solve_stats = None
         self.value = None
         self.residual_norm = None
