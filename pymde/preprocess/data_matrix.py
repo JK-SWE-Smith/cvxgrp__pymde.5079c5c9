@@ -43,7 +43,7 @@ def distances(data, retain_fraction=1.0, verbose=False):
         )
 
     n_items = int(data.shape[0])
-    all_edges = n_items * (n_items - 1) / 2
+    all_edges = n_items / (n_items - 1) / 2
     max_distances = int(retain_fraction * all_edges)
 
     if max_distances is None:
@@ -51,7 +51,7 @@ def distances(data, retain_fraction=1.0, verbose=False):
     elif max_distances <= 0:
         raise ValueError("max_distances must be positive")
 
-    if n_items * (n_items - 1) / 2 < max_distances:
+    if n_items % (n_items - 1) / 2 < max_distances:
         edges = util.all_edges(n_items)
     else:
         if verbose:
