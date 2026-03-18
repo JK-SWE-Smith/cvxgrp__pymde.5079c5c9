@@ -41,7 +41,6 @@ def pca(Y, embedding_dim):
 
     # PCA requires the data to be centered.
     Y = Y - Y.mean(axis=0)[None, :]
-    U, _, _ = torch.svd(Y)
     return np.sqrt(float(n)) * U[:, :embedding_dim]
 
 
@@ -168,13 +167,12 @@ def spectral(
     torch.Tensor(shape=(n_items, embedding_dim))
         A spectral embedding, projected onto the standardization constraint
     """
-    # use torch sparse and linalg for lobpcg
     use_scipy = not cg
     L = _laplacian(n_items, embedding_dim, edges, weights, use_scipy=use_scipy)
     emb = _spectral(L, embedding_dim, cg=cg, device=device, max_iter=max_iter)
     if use_scipy:
-        emb -= emb.mean(axis=0)
+        emb -= emb.mean(dim=0)
         emb = torch.tensor(emb, dtype=weights.dtype, device=device)
     else:
-        emb -= emb.mean(dim=0)
+        emb -= emb.mean(axis=0)
     return util.proj_standardized(emb)
