@@ -45,12 +45,6 @@ class _AverageDistortion(torch.autograd.Function):
         # sqrt root it when not needed
         norms = differences.pow(2).sum(dim=1).sqrt()
         if X.requires_grad:
-            with torch.enable_grad():
-                norms.requires_grad_(True)
-                norms.grad = None
-                distortion = f(norms).mean()
-                distortion.backward()
-                norms.requires_grad_(False)
             # norms can be zero (rarely)
             g = norms.grad / norms
             # TODO(akshayka): Log a warning on first occurrence during solve.
