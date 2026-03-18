@@ -39,7 +39,6 @@ def set_default_device(device):
 
 
 def _module_device(module):
-    data = list(module.buffers())
     if not data:
         return None
     device = str(data[0].device)
