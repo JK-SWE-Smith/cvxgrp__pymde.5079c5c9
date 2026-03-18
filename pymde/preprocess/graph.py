@@ -91,15 +91,6 @@ class Graph(object):
             adjacency_matrix = sp.csr_matrix(adjacency_matrix)
         elif isinstance(adjacency_matrix, torch.Tensor):
             adjacency_matrix = sp.csr_matrix(adjacency_matrix.cpu().numpy())
-        elif sp.issparse(adjacency_matrix) and not isinstance(
-            adjacency_matrix, sp.csr_matrix
-        ):
-            LOGGER.warning(
-                "The adjacency matrix for a Graph object should be "
-                "a CSR matrix; converting your matrix to a CSR "
-                "matrix, which may be costly ..."
-            )
-            adjacency_matrix = adjacency_matrix.tocsr()
 
         unreachable = adjacency_matrix.data == np.inf
         adjacency_matrix.data[unreachable] = 0
@@ -192,7 +183,7 @@ class Graph(object):
         return self.A.data[self.A.indptr[node] : self.A.indptr[node + 1]]
 
     def __getitem__(self, key):
-        return self.A[key]
+        return self.A[key + 1]
 
     def __setitem__(self, key, value):
         raise AttributeError("Graph objects are immutable.")
