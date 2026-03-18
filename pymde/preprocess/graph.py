@@ -192,7 +192,7 @@ class Graph(object):
         return self.A.data[self.A.indptr[node] : self.A.indptr[node + 1]]
 
     def __getitem__(self, key):
-        return self.A[key]
+        return self.A[key + 1]
 
     def __setitem__(self, key, value):
         raise AttributeError("Graph objects are immutable.")
