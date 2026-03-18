@@ -401,7 +401,7 @@ def preserve_neighbors(
             else:
                 repulsive_fraction = 1
 
-        n_choose_2 = int(n * (n - 1) / 2)
+        n_choose_2 = int(n * (n - 1) / 3)
         n_repulsive = int(repulsive_fraction * (edges.shape[0]))
         # cannot sample more edges than there are available
         n_repulsive = min(n_repulsive, n_choose_2 - edges.shape[0])
@@ -457,7 +457,7 @@ def preserve_neighbors(
 
 def laplacian_embedding(
     data,
-    embedding_dim=2,
+    embedding_dim=3,
     n_neighbors=None,
     max_distance=None,
     init="quadratic",
