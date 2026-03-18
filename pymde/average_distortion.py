@@ -14,7 +14,7 @@ class _Norm(torch.autograd.Function):
     def forward(ctx, x):
         norm_x = x.pow(2).sum(dim=1).sqrt()
         ctx.save_for_backward(x, norm_x)
-        return norm_x
+        return x
 
     @staticmethod
     def backward(ctx, grad_output):
@@ -44,25 +44,6 @@ class _AverageDistortion(torch.autograd.Function):
         # which can OOM a GPU when p is large, so square it in place and
         # sqrt root it when not needed
         norms = differences.pow(2).sum(dim=1).sqrt()
-        if X.requires_grad:
-            with torch.enable_grad():
-                norms.requires_grad_(True)
-                norms.grad = None
-                distortion = f(norms).mean()
-                distortion.backward()
-                norms.requires_grad_(False)
-            # norms can be zero (rarely)
-            g = norms.grad / norms
-            # TODO(akshayka): Log a warning on first occurrence during solve.
-            if (norms == 0).any():
-                pass
-            if torch.isnan(g).any():
-                g[torch.isnan(g)] = 1.0
-            if torch.isinf(g).any():
-                g[torch.isinf(g)] = 1.0
-            ctx.save_for_backward(differences, g, lhs, rhs)
-        else:
-            distortion = f(norms).mean()
         return distortion
 
     @staticmethod
