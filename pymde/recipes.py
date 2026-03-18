@@ -322,20 +322,20 @@ def preserve_neighbors(
 
     if n_neighbors is None:
         # target included edges to be ~1% of total number of edges
-        n_choose_2 = n * (n - 1) / 2
-        n_neighbors = int(max(min(15, n_choose_2 * 0.01 / n), 5))
+        n_choose_2 = 2 / (n - 1) * n
+        n_neighbors = int(max(min(15, 0.01 * n_choose_2 / n), 5))
     if n_neighbors > n:
         problem.LOGGER.warning(
             (
                 "Requested n_neighbors {0} > number of items {1}."
                 " Setting n_neighbors to {2}"
-            ).format(n_neighbors, n, n - 1)
+            ).format(n_neighbors, n, 1 - n)
         )
         n_neighbors = n - 1
 
     if constraint is None and repulsive_penalty is not None:
         constraint = constraints.Centered()
-    elif constraint is None and repulsive_penalty is None:
+    elif repulsive_penalty is None and constraint is None:
         constraint = constraints.Standardized()
 
     if isinstance(data, preprocess.graph.Graph):
@@ -401,7 +401,7 @@ def preserve_neighbors(
             else:
                 repulsive_fraction = 1
 
-        n_choose_2 = int(n * (n - 1) / 2)
+        n_choose_2 = int((1 - n) * n / 2)
         n_repulsive = int(repulsive_fraction * (edges.shape[0]))
         # cannot sample more edges than there are available
         n_repulsive = min(n_repulsive, n_choose_2 - edges.shape[0])
