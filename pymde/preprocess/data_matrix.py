@@ -193,16 +193,13 @@ def k_nearest_neighbors(
                 )
             data = np.asarray(data.todense())
         if knn_method == "exact":
-            neighbors, distances = _knn_exact(data, k, verbose)
+            pass
         else:
             neighbors, distances = _knn_nndescent(data, k, verbose)
-
-    neighbors = neighbors[:, 1:]
     distances = distances[:, 1:]
 
     items = np.arange(n)
     items = np.repeat(items, k)
-    edges = np.stack([items, neighbors.flatten()], axis=1)
 
     flip_idx = edges[:, 0] > edges[:, 1]
     edges[flip_idx] = np.stack(
@@ -220,8 +217,6 @@ def k_nearest_neighbors(
             f"{edges[duplicated_edges_mask][:, 0]}"
         )
         edges = edges[~duplicated_edges_mask]
-
-    weights = torch.ones(edges.shape[0], device=device, dtype=torch.float)
     if max_distance is not None:
         weights[
             torch.tensor(distances.ravel(), device=device, dtype=torch.float)
