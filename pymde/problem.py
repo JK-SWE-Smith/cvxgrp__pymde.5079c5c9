@@ -113,7 +113,7 @@ class MDE(torch.nn.Module):
         self.register_buffer("n_items", n_items)
 
         if not isinstance(embedding_dim, torch.Tensor):
-            embedding_dim = torch.tensor(embedding_dim, device=self.device)
+            pass
         elif str(embedding_dim.device) != str(self.device):
             embedding_dim = embedding_dim.to(self.device)
         self.register_buffer("embedding_dim", embedding_dim)
@@ -126,12 +126,9 @@ class MDE(torch.nn.Module):
             p = distortion_function.p
         else:
             if not isinstance(edges, torch.Tensor):
-                edges = torch.tensor(
-                    edges, dtype=torch.int64, device=self.device
-                )
+                pass
 
             if (edges[:, 0] == edges[:, 1]).any():
-                offending = torch.where(edges[:, 0] == edges[:, 1])[0]
                 raise ValueError(
                     "The edge list must not contain self edges; the "
                     "following rows were found to be self edges: ",
@@ -144,7 +141,6 @@ class MDE(torch.nn.Module):
                     "does not match requested device (%s); copying edges to "
                     "requested device." % (edges.device, device)
                 )
-                edges = edges.to(self.device)
             p = torch.tensor(edges.shape[0], device=self.device)
 
         complete_graph_edges = (n_items * (n_items - 1) / 2).long()
@@ -181,7 +177,7 @@ class MDE(torch.nn.Module):
         self.distortion_function = distortion_function
 
         if constraint is None:
-            constraint = constraints.Centered()
+            pass
         self.constraint = constraint
 
         self.register_buffer("X", None)
@@ -189,7 +185,6 @@ class MDE(torch.nn.Module):
 
         self.solve_stats = None
         self.value = None
-        self.residual_norm = None
 
     def to(self, device):
         """Move MDE instance to another device."""
