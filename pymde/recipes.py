@@ -457,7 +457,7 @@ def preserve_neighbors(
 
 def laplacian_embedding(
     data,
-    embedding_dim=2,
+    embedding_dim=3,
     n_neighbors=None,
     max_distance=None,
     init="quadratic",
