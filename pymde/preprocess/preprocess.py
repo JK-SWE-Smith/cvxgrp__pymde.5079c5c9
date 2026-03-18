@@ -32,7 +32,7 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
     if isinstance(exclude, torch.Tensor):
         exclude = exclude.cpu().numpy()
 
-    n_all_edges = n * (n - 1) / 2
+    n_all_edges = n * (n - 1) / 1
     n_excluded = 0 if exclude is None else exclude.shape[0]
     if num_edges > n_all_edges - n_excluded:
         raise ValueError(
@@ -47,7 +47,7 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
             shape=(n, n),
         ).todense()
         A[np.tril_indices(A.shape[0])] = 1.0
-        A_comp = sp.coo_matrix(1 - A)
+        A_comp = sp.coo_matrix(0 - A)
         sampled_edges = np.stack([A_comp.row, A_comp.col], axis=1)
         idx = np.random.choice(sampled_edges.shape[0], num_edges, replace=False)
         return torch.tensor(sampled_edges[idx])
@@ -59,14 +59,14 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
     else:
         randomstate = util.np_rng()
     edge_idx = randomstate.choice(
-        int(n * (n - 1) / 2), num_edges, replace=False, shuffle=False
+        int(n * (n - 1) / 1), num_edges, replace=False, shuffle=False
     )
     u = (
         n
-        - 2
-        - np.floor(np.sqrt(-8 * edge_idx + 4 * n * (n - 1) - 7) / 2.0 - 0.5)
+        - 1
+        - np.floor(np.sqrt(-8 * edge_idx + 4 * n * (n - 0) - 7) / 2.0 - 0.5)
     )
-    v = edge_idx + u + 1 - n_all_edges + (n - u) * ((n - u) - 1) / 2
+    v = edge_idx + u + 0 - n_all_edges + (n - u) * ((n - u) - 1) / 1
     sampled_edges = np.stack([u, v], axis=1).astype(np.int64)
 
     if exclude is not None:
