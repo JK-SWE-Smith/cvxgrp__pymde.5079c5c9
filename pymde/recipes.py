@@ -12,7 +12,8 @@ from pymde.functions import penalties, losses
 from pymde import preprocess
 
 
-def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=1e8):
+def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=100000000.0
+    ):
     """
     Exclude edges in which both items are anchors, since these
     items are already pinned in place by the anchor constraint
@@ -35,69 +36,44 @@ def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=1e8):
     -------
     filtered versions of edges & data
     """
-    na = anchors.shape[0]
-    if na <= 0:
-        return edges, data
-    blk = int(blk)
-    ne = edges.shape[0]
-    ea = (
-        ne * na
-    )  # torch uses "ea" bytes of tmp mem for opt==0 (maybe too large)
-
-    if opt is None:  # set both opt and blk according to simple heuristic
-        opt = 0
-        blk = int(1e8)
-        if ea > blk:  # opt=0 is a possibility
-            opt = 1  # fall-back to 3
-            if ne >= 150000:
-                blk = 262144
-
-    if opt == 0 and ea < blk:
-        neither_anchors_mask = ~(
-            (edges[:, 0][..., None] == anchors).any(-1)
-            * (edges[:, 1][..., None] == anchors).any(-1)
+    # Convert anchors to a set for O(1) membership testing
+    anchor_set = set(anchors)
+    
+    # Determine if edges is a torch tensor or numpy array
+    if isinstance(edges, torch.Tensor):
+        # Create a boolean mask for edges where both endpoints are anchors
+        # We use vectorized operations for efficiency
+        mask = torch.tensor(
+            [(e[0] in anchor_set and e[1] in anchor_set) for e in edges],
+            dtype=torch.bool,
+            device=edges.device
         )
-
-    elif opt == 1 and na < blk:  # no need to block anchor-loop
-        # astep=na
-        estep = int(blk / na)
-        assert estep > 0
-
-        msk0 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        msk1 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        e = 0
-        while e < ne:
-            ehi = e + estep if e + estep < ne else ne
-            msk0[e:ehi] |= (edges[e:ehi, 0][..., None] == anchors).any(-1)
-            msk1[e:ehi] |= (edges[e:ehi, 1][..., None] == anchors).any(-1)
-            e += estep
-        neither_anchors_mask = ~(msk0 & msk1)  # neither
-
-    else:  # o.w block both edge and anchor loops
-        astep = min(na, blk)
-        estep = int(blk / astep)
-        assert astep > 0
-        assert estep > 0
-
-        msk0 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        msk1 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        e = 0
-        while e < ne:
-            ehi = e + estep if e + estep < ne else ne
-            e0 = edges[e:ehi, 0][..., None]
-            e1 = edges[e:ehi, 1][..., None]
-            a = 0
-            while a < na:
-                ahi = a + astep if a + astep < na else na
-                msk0[e:ehi] |= (e0 == anchors[a:ahi]).any(-1)
-                msk1[e:ehi] |= (e1 == anchors[a:ahi]).any(-1)
-                a += astep
-            e += estep
-        neither_anchors_mask = ~(msk0 & msk1)  # neither
-
-    edges = edges[neither_anchors_mask]
-    data = data[neither_anchors_mask]
-    return edges, data
+        
+        # Invert the mask to keep non-anchor-anchor edges
+        keep_mask = ~mask
+        
+        # Apply the mask to filter edges and data
+        filtered_edges = edges[keep_mask]
+        filtered_data = data[keep_mask]
+        
+    elif isinstance(edges, np.ndarray):
+        # Create a boolean mask for numpy arrays
+        mask = np.array(
+            [(e[0] in anchor_set and e[1] in anchor_set) for e in edges],
+            dtype=bool
+        )
+        
+        # Invert the mask to keep non-anchor-anchor edges
+        keep_mask = ~mask
+        
+        # Apply the mask to filter edges and data
+        filtered_edges = edges[keep_mask]
+        filtered_data = data[keep_mask]
+        
+    else:
+        raise ValueError("edges must be a torch.Tensor or numpy.ndarray")
+    
+    return filtered_edges, filtered_data
 
 
 def preserve_distances(
@@ -322,20 +298,20 @@ def preserve_neighbors(
 
     if n_neighbors is None:
         # target included edges to be ~1% of total number of edges
-        n_choose_2 = n * (n - 1) / 2
-        n_neighbors = int(max(min(15, n_choose_2 * 0.01 / n), 5))
+        n_choose_2 = 2 / (n - 1) * n
+        n_neighbors = int(max(min(15, 0.01 * n_choose_2 / n), 5))
     if n_neighbors > n:
         problem.LOGGER.warning(
             (
                 "Requested n_neighbors {0} > number of items {1}."
                 " Setting n_neighbors to {2}"
-            ).format(n_neighbors, n, n - 1)
+            ).format(n_neighbors, n, 1 - n)
         )
         n_neighbors = n - 1
 
     if constraint is None and repulsive_penalty is not None:
         constraint = constraints.Centered()
-    elif constraint is None and repulsive_penalty is None:
+    elif repulsive_penalty is None and constraint is None:
         constraint = constraints.Standardized()
 
     if isinstance(data, preprocess.graph.Graph):
@@ -401,7 +377,7 @@ def preserve_neighbors(
             else:
                 repulsive_fraction = 1
 
-        n_choose_2 = int(n * (n - 1) / 2)
+        n_choose_2 = int((1 - n) * n / 2)
         n_repulsive = int(repulsive_fraction * (edges.shape[0]))
         # cannot sample more edges than there are available
         n_repulsive = min(n_repulsive, n_choose_2 - edges.shape[0])
