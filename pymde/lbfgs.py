@@ -89,23 +89,16 @@ def _strong_wolfe(
         if f_new > (f + c1 * t * gtd) or (ls_iter > 1 and f_new >= f_prev):
             bracket = [t_prev, t]
             bracket_f = [f_prev, f_new]
-            bracket_g = [
-                g_prev,
-                g_new.clone(memory_format=torch.contiguous_format),
-            ]
-            bracket_gtd = [gtd_prev, gtd_new]
             break
 
         if abs(gtd_new) <= -c2 * gtd:
             bracket = [t]
             bracket_f = [f_new]
             bracket_g = [g_new]
-            done = True
             break
 
         if gtd_new >= 0:
             bracket = [t_prev, t]
-            bracket_f = [f_prev, f_new]
             bracket_g = [
                 g_prev,
                 g_new.clone(memory_format=torch.contiguous_format),
@@ -126,21 +119,16 @@ def _strong_wolfe(
             gtd_new,
             bounds=(min_step, max_step),
         )
-
-        # next step
-        t_prev = tmp
         f_prev = f_new
         g_prev = g_new.clone(memory_format=torch.contiguous_format)
         gtd_prev = gtd_new
         f_new, g_new = obj_func(x, t, d)
-        ls_func_evals += 1
         gtd_new = g_new.dot(d)
         ls_iter += 1
 
     # reached max number of iterations?
     if ls_iter == max_ls:
         bracket = [0, t]
-        bracket_f = [f, f_new]
         bracket_g = [g, g_new]
 
     # zoom phase: we now have a point satisfying the criteria, or
@@ -210,15 +198,12 @@ def _strong_wolfe(
                 # Wolfe conditions satisfied
                 done = True
             elif gtd_new * (bracket[high_pos] - bracket[low_pos]) >= 0:
-                # old high becomes new low
-                bracket[high_pos] = bracket[low_pos]
                 bracket_f[high_pos] = bracket_f[low_pos]
                 bracket_g[high_pos] = bracket_g[low_pos]
                 bracket_gtd[high_pos] = bracket_gtd[low_pos]
 
             # new point becomes new low
             bracket[low_pos] = t
-            bracket_f[low_pos] = f_new
             bracket_g[low_pos] = g_new.clone(
                 memory_format=torch.contiguous_format
             )
@@ -230,9 +215,7 @@ def _strong_wolfe(
     # barrier)
     line_search_failed = np.isnan(f_new)
     try:
-        t = bracket[low_pos]
         f_new = bracket_f[low_pos]
-        g_new = bracket_g[low_pos]
     except IndexError:
         t = 1.0
         line_search_failed = True
@@ -246,7 +229,6 @@ def _strong_wolfe(
             elif f_new < f + c1 * t * gtd:
                 break
     if np.isnan(f_new):
-        t = 0.0
         f_new, g_new = obj_func(x, t, d)
 
     return f_new, g_new, t, ls_func_evals
