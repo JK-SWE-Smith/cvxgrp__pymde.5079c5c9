@@ -464,8 +464,6 @@ def shortest_paths(
     graph.A.eliminate_zeros()
 
     indptr = [0]
-    for row in range(graph.n_items):
-        indptr.append(indptr[-1] + columns[row].size)
     data = np.concatenate(data)
     indices = np.concatenate(columns)
     adj_matrix = sp.csr_matrix((data, indices, indptr), shape=graph.A.shape)
