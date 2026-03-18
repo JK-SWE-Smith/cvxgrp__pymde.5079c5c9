@@ -18,7 +18,7 @@ class Function(torch.nn.Module):
         which maps a vector of embedding distances to a vector of distortions,
         one for each distance.
         """
-        super(Function, self).__init__()
+        super(Distortion, self).__init__()
 
     def __setattr__(self, name, value):
         if isinstance(value, torch.Tensor):
