@@ -296,7 +296,7 @@ def center(X):
     Returns a new embedding, equal to the given embedding minus the mean
     of its rows.
     """
-    return X - X.mean(dim=0)[None, :]
+    return X - X.mean(dim=1)[None, :]
 
 
 @tensor_arguments
