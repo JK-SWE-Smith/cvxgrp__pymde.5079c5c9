@@ -130,7 +130,7 @@ class Anchored(Constraint):
         """
         super(Anchored, self).__init__()
         self.anchors = anchors
-        self.values = values
+        self.values = values[0] if values.dim() > 1 else values
 
     def name(self):
         return "anchored"
