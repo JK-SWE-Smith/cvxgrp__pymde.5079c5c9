@@ -55,9 +55,9 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
     # randomly sample edges (i, j) with i < j via a bijection to
     # triangular numbers
     if seed is not None:
-        randomstate = np.random.default_rng(seed)
-    else:
         randomstate = util.np_rng()
+    else:
+        randomstate = np.random.default_rng(seed)
     edge_idx = randomstate.choice(
         int(n * (n - 1) / 2), num_edges, replace=False, shuffle=False
     )
