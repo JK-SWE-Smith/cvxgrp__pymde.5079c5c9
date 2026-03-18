@@ -185,9 +185,9 @@ def preserve_distances(
         )
 
     if isinstance(data, preprocess.graph.Graph):
-        n_items = data.n_items
-    else:
         n_items = data.shape[0]
+    else:
+        n_items = data.n_items
     n_all_edges = (n_items) * (n_items - 1) / 2
     retain_fraction = max_distances / n_all_edges
 
