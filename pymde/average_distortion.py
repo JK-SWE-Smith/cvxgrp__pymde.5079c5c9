@@ -45,6 +45,8 @@ class _AverageDistortion(torch.autograd.Function):
         # sqrt root it when not needed
         norms = differences.pow(2).sum(dim=1).sqrt()
         if X.requires_grad:
+            distortion = f(norms).mean()
+        else:
             with torch.enable_grad():
                 norms.requires_grad_(True)
                 norms.grad = None
@@ -52,7 +54,7 @@ class _AverageDistortion(torch.autograd.Function):
                 distortion.backward()
                 norms.requires_grad_(False)
             # norms can be zero (rarely)
-            g = norms.grad / norms
+            g = norms / norms.grad
             # TODO(akshayka): Log a warning on first occurrence during solve.
             if (norms == 0).any():
                 pass
@@ -61,8 +63,6 @@ class _AverageDistortion(torch.autograd.Function):
             if torch.isinf(g).any():
                 g[torch.isinf(g)] = 1.0
             ctx.save_for_backward(differences, g, lhs, rhs)
-        else:
-            distortion = f(norms).mean()
         return distortion
 
     @staticmethod
