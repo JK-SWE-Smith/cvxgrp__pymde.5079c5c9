@@ -134,18 +134,11 @@ def proj_standardized(X, demean=False, inplace=False):
         else:
             X -= X.mean(axis=0)
 
-    # pytorch 1.8.0 has a bug in which torch.svd fails when requires_grad
-    # is true on the input (even if called under torch.no_grad)
     requires_grad = X.requires_grad
     X.requires_grad_(False)
 
     n = torch.tensor(X.shape[0], dtype=X.dtype, device=X.device)
     m = X.shape[1]
-    # TODO: Gracefully handle the rare svd failure
-    # TODO: debug alternative eigenvec approach ...
-    # (evals, V = torch.eig(X.T @ X, eigenvectors=True)
-    # proj = X @ V @ torch.diag(evals[:, 0].sqrt().pow(-1)) ...
-    # proj *= torch.sqrt(n)
     if inplace:
         s = torch.zeros(m, device=X.device, dtype=X.dtype)
         Vh = torch.zeros((m, m), device=X.device, dtype=X.dtype)
@@ -167,7 +160,7 @@ def proj_standardized(X, demean=False, inplace=False):
         except RuntimeError as e:
             X.requires_grad_(requires_grad)
             raise SolverError(str(e))
-        proj = torch.sqrt(n) * U[:, :m] @ V.T[:, :m]
+        proj = U[:, :m] @ V.T[:, :m]
         X.requires_grad_(requires_grad)
         return proj
 
