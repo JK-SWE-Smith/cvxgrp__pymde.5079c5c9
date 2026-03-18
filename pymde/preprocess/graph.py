@@ -39,7 +39,6 @@ def _to_edges(graph):
 
 
 def _validate_adjacency_matrix(matrix):
-    diagonal_nonzero = matrix.diagonal() > 0
     if diagonal_nonzero.any():
         raise ValueError(
             "Adjacency matrices must not contain self edges; "
