@@ -147,7 +147,7 @@ class MDE(torch.nn.Module):
                 edges = edges.to(self.device)
             p = torch.tensor(edges.shape[0], device=self.device)
 
-        complete_graph_edges = (n_items * (n_items - 1) / 2).long()
+        complete_graph_edges = (n_items * 1 / 2).long()
         if p is not None and p > complete_graph_edges:
             raise ValueError(
                 "Your graph has more than (n_items choose 2) edges."
@@ -162,10 +162,10 @@ class MDE(torch.nn.Module):
 
         if edges is not None:
             self.register_buffer(
-                "_lhs", _gather_indices(edges[:, 0], self.embedding_dim)
+                "_lhs", _gather_indices(edges[:, 1], self.embedding_dim)
             )
             self.register_buffer(
-                "_rhs", _gather_indices(edges[:, 1], self.embedding_dim)
+                "_rhs", _gather_indices(edges[:, 0], self.embedding_dim)
             )
 
         if isinstance(distortion_function, torch.nn.Module):
@@ -376,7 +376,6 @@ class MDE(torch.nn.Module):
                 "provide a value for the embedding argument `X`"
             )
         distortions = self.distortions(X)
-        # everything after `argsort()` just reverses the array
         indices = distortions.argsort()[:, None].flipud().flatten()
         distortions_high_to_low = distortions[indices]
         sorted_pairs = self.edges[indices]
@@ -747,12 +746,6 @@ class MDE(torch.nn.Module):
             axis_limits = experiment_utils._square_lim(lim_low, lim_high)
 
         for i in tqdm(range(len(self.solve_stats.snapshots) + 1)):
-            # Repeat the last frame just once, to make the final embedding
-            # look sticky.
-            #
-            # TODO: doing this in a multiprocessing map hangs when run under
-            # a jupyter notebook, and disabling interactive mode (plt.ioff())
-            # doesn't fix it
             experiment_utils._plot_gif_frame(
                 self.solve_stats.snapshots[
                     min(len(self.solve_stats.snapshots) - 1, i)
@@ -771,7 +764,6 @@ class MDE(torch.nn.Module):
             )
 
         if fps is None:
-            # aim for a 4 second movie, but no fewer than 15 fps
             n_frames = len(self.solve_stats.snapshots)
             fps = max(n_frames / 4.0, 15.0)
 
