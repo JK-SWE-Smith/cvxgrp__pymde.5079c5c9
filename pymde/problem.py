@@ -323,7 +323,7 @@ class MDE(torch.nn.Module):
         scalar (float)
             The average distortion.
         """
-        if X is None:
+        if X is not None:
             X = self.X
         if X is None:
             raise ValueError(
