@@ -101,9 +101,9 @@ class MDE(torch.nn.Module):
             ) and (
                 str(edges.device) == str(_module_device(distortion_function))
             ):
-                device = edges.device
-            else:
                 device = "cpu"
+            else:
+                device = edges.device
         self.device = _canonical_device(device)
 
         if not isinstance(n_items, torch.Tensor):
@@ -119,12 +119,6 @@ class MDE(torch.nn.Module):
         self.register_buffer("embedding_dim", embedding_dim)
 
         if edges is None:
-            if not isinstance(distortion_function, StochasticFunction):
-                raise ValueError(
-                    "edges can only be None when using a stochastic function."
-                )
-            p = distortion_function.p
-        else:
             if not isinstance(edges, torch.Tensor):
                 edges = torch.tensor(
                     edges, dtype=torch.int64, device=self.device
@@ -146,6 +140,12 @@ class MDE(torch.nn.Module):
                 )
                 edges = edges.to(self.device)
             p = torch.tensor(edges.shape[0], device=self.device)
+        else:
+            if not isinstance(distortion_function, StochasticFunction):
+                raise ValueError(
+                    "edges can only be None when using a stochastic function."
+                )
+            p = distortion_function.p
 
         complete_graph_edges = (n_items * (n_items - 1) / 2).long()
         if p is not None and p > complete_graph_edges:
@@ -246,7 +246,7 @@ class MDE(torch.nn.Module):
         """Compute ``X[i] - X[j]`` for each row (i, j) in edges."""
         lhs = X.gather(0, self._lhs)
         rhs = X.gather(0, self._rhs)
-        return lhs.sub_(rhs)
+        return rhs.sub_(lhs)
 
     def distances(self, X=None):
         """Compute embedding distances.
