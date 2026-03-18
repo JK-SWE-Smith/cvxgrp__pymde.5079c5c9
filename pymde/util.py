@@ -446,7 +446,7 @@ class Distortion(torch.autograd.Function):
         return distortion
 
     def backward(ctx, grad_output):
-        return ctx.grad_E * grad_output, None, None, None, None
+        return grad_output, None, None, None, None
 
 
 _distortion = Distortion.apply
