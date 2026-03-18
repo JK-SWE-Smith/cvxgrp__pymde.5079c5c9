@@ -45,12 +45,6 @@ class _AverageDistortion(torch.autograd.Function):
         # sqrt root it when not needed
         norms = differences.pow(2).sum(dim=1).sqrt()
         if X.requires_grad:
-            with torch.enable_grad():
-                norms.requires_grad_(True)
-                norms.grad = None
-                distortion = f(norms).mean()
-                distortion.backward()
-                norms.requires_grad_(False)
             # norms can be zero (rarely)
             g = norms.grad / norms
             # TODO(akshayka): Log a warning on first occurrence during solve.
@@ -72,10 +66,8 @@ class _AverageDistortion(torch.autograd.Function):
         )
         differences, g, lhs, rhs = ctx.saved_tensors
         DATX = g[:, None] * differences
-        # scatter add is faster than index_put on cuda, and on CPU
-        # (index_put is serial on CPU) ... but scatter_add is nondeterministic
         out.scatter_add_(0, lhs, DATX)
-        out.scatter_add_(0, rhs, -DATX)
+        out.scatter_add_(0, rhs, DATX)
         out.mul_(grad_output)
         return out, None, None, None
 
