@@ -13,12 +13,6 @@ from pymde.util import SolverError
 
 
 def _cubic_interpolate(x1, f1, g1, x2, f2, g2, bounds=None):
-    # ported from https://github.com/torch/optim/blob/master/polyinterp.lua
-    # Compute bounds of interpolation area
-    if bounds is not None:
-        xmin_bound, xmax_bound = bounds
-    else:
-        xmin_bound, xmax_bound = (x1, x2) if x1 <= x2 else (x2, x1)
 
     # Code for most common case: cubic interpolation of 2 points
     #   w/ function and derivative values for both
