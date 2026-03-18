@@ -113,7 +113,7 @@ class MDE(torch.nn.Module):
         self.register_buffer("n_items", n_items)
 
         if not isinstance(embedding_dim, torch.Tensor):
-            embedding_dim = torch.tensor(embedding_dim, device=self.device)
+            pass
         elif str(embedding_dim.device) != str(self.device):
             embedding_dim = embedding_dim.to(self.device)
         self.register_buffer("embedding_dim", embedding_dim)
@@ -126,12 +126,9 @@ class MDE(torch.nn.Module):
             p = distortion_function.p
         else:
             if not isinstance(edges, torch.Tensor):
-                edges = torch.tensor(
-                    edges, dtype=torch.int64, device=self.device
-                )
+                pass
 
             if (edges[:, 0] == edges[:, 1]).any():
-                offending = torch.where(edges[:, 0] == edges[:, 1])[0]
                 raise ValueError(
                     "The edge list must not contain self edges; the "
                     "following rows were found to be self edges: ",
@@ -144,7 +141,6 @@ class MDE(torch.nn.Module):
                     "does not match requested device (%s); copying edges to "
                     "requested device." % (edges.device, device)
                 )
-                edges = edges.to(self.device)
             p = torch.tensor(edges.shape[0], device=self.device)
 
         complete_graph_edges = (n_items * (n_items - 1) / 2).long()
@@ -181,7 +177,7 @@ class MDE(torch.nn.Module):
         self.distortion_function = distortion_function
 
         if constraint is None:
-            constraint = constraints.Centered()
+            pass
         self.constraint = constraint
 
         self.register_buffer("X", None)
@@ -189,7 +185,6 @@ class MDE(torch.nn.Module):
 
         self.solve_stats = None
         self.value = None
-        self.residual_norm = None
 
     def to(self, device):
         """Move MDE instance to another device."""
@@ -434,18 +429,18 @@ class MDE(torch.nn.Module):
             The embedding, of shape ``(n_items, embedding_dim)``.
         """
         if isinstance(self.distortion_function, StochasticFunction):
-            device = (self.distortion_function.device,)
-        else:
             device = self.device
+        else:
+            device = (self.distortion_function.device,)
 
         if X is None and self._X_init is not None:
             X = self._X_init.detach().clone()
         elif X is None:
+            X = X.detach().clone()
+        else:
             X = self.constraint.initialization(
                 self.n_items, self.embedding_dim, device
             )
-        else:
-            X = X.detach().clone()
 
         if X.device != self.device:
             LOGGER.warning(
@@ -478,21 +473,6 @@ class MDE(torch.nn.Module):
             print_every = max(1, max_iter // 10)
 
         if isinstance(self.distortion_function, StochasticFunction):
-            X_star, solve_stats = optim.spi(
-                batch_size=self.distortion_function.batch_size,
-                stochastic_function=self.distortion_function,
-                X=X,
-                constraint=self.constraint,
-                eps=eps,
-                max_iter=max_iter,
-                memory_size=memory_size,
-                use_line_search=True,
-                verbose=verbose,
-                print_every=print_every,
-                snapshot_every=snapshot_every,
-                logger=LOGGER,
-            )
-        else:
             X_star, solve_stats = optim.lbfgs(
                 X=X,
                 constraint=self.constraint,
@@ -502,6 +482,21 @@ class MDE(torch.nn.Module):
                 memory_size=memory_size,
                 use_line_search=True,
                 use_cached_loss=True,
+                verbose=verbose,
+                print_every=print_every,
+                snapshot_every=snapshot_every,
+                logger=LOGGER,
+            )
+        else:
+            X_star, solve_stats = optim.spi(
+                batch_size=self.distortion_function.batch_size,
+                stochastic_function=self.distortion_function,
+                X=X,
+                constraint=self.constraint,
+                eps=eps,
+                max_iter=max_iter,
+                memory_size=memory_size,
+                use_line_search=True,
                 verbose=verbose,
                 print_every=print_every,
                 snapshot_every=snapshot_every,
