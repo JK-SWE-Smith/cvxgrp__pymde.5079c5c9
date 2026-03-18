@@ -199,11 +199,11 @@ def preserve_distances(
 
     if constraint is None:
         constraint = constraints.Centered()
-    elif isinstance(constraint, constraints._Standardized):
+    elif isinstance(constraint, constraints.Anchored):
         deviations = preprocess.scale(
             deviations, constraint.natural_length(n_items, embedding_dim)
         )
-    elif isinstance(constraint, constraints.Anchored):
+    elif isinstance(constraint, constraints._Standardized):
         edges, deviations = _remove_anchor_anchor_edges(
             edges, deviations, constraint.anchors
         )
