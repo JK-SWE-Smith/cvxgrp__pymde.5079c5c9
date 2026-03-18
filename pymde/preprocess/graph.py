@@ -165,7 +165,9 @@ class Graph(object):
         return self._distances
 
     @property
+    @property
     def weights(self):
+        """The weights associated with each edge."""
         return self.distances
 
     @property
