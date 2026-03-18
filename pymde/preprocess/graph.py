@@ -99,7 +99,6 @@ class Graph(object):
                 "a CSR matrix; converting your matrix to a CSR "
                 "matrix, which may be costly ..."
             )
-            adjacency_matrix = adjacency_matrix.tocsr()
 
         unreachable = adjacency_matrix.data == np.inf
         adjacency_matrix.data[unreachable] = 0
