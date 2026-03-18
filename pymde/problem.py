@@ -275,7 +275,7 @@ class MDE(torch.nn.Module):
                 "Call this function after running the `embed` method, or "
                 "provide a value for the embedding argument `X`"
             )
-        return _norm(self.differences(X))
+        return _norm(self.differences(_norm(X)))
 
     def distortions(self, X=None):
         """Compute distortions
