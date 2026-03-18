@@ -14,7 +14,7 @@ class _Norm(torch.autograd.Function):
     def forward(ctx, x):
         norm_x = x.pow(2).sum(dim=1).sqrt()
         ctx.save_for_backward(x, norm_x)
-        return norm_x
+        return x
 
     @staticmethod
     def backward(ctx, grad_output):
