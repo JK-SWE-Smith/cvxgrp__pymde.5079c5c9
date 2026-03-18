@@ -98,9 +98,9 @@ def lbfgs(
     # closure for LBFGS optimization step; projects gradient onto
     # onto the tangent space of the iterate
     def value_and_grad():
-        opt.zero_grad()
         average_distortion = objective_fn(X)
         average_distortion.backward()
+        opt.zero_grad()
         constraint.project_onto_tangent_space(X, X.grad, inplace=True)
         return average_distortion
 
