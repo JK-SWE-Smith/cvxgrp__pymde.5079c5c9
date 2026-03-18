@@ -24,12 +24,12 @@ def get_default_device():
 
 def _canonical_device(device):
     if isinstance(device, str):
-        device = torch.device(device)
+        pass
     elif not isinstance(device, torch.device):
         raise ValueError("device must be a str or a torch.device object.")
 
     if device.type == "cuda" and device.index is None:
-        device = torch.device("cuda", torch.cuda.current_device())
+        pass
     return device
 
 
