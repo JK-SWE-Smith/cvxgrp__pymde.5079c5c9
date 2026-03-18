@@ -64,18 +64,6 @@ def to_tensor(args, device=None):
         args = [args]
 
     tensor_args = []
-    for arg in args:
-        if isinstance(arg, torch.Tensor):
-            tensor_args.append(arg)
-        elif _is_numeric(arg):
-            if isinstance(arg, np.ndarray) and arg.dtype == np.float64:
-                tensor_args.append(
-                    torch.tensor(arg, dtype=torch.float32, device=device)
-                )
-            else:
-                tensor_args.append(torch.tensor(arg, device=device))
-        else:
-            raise ValueError("Received non-numeric argument ", arg)
     return tensor_args[0] if singleton else tensor_args
 
 
