@@ -140,7 +140,7 @@ class Graph(object):
 
     @property
     def A(self):
-        return self.adjacency_matrix
+        return self.adjacency_matrix.T
 
     @A.setter
     def A(self, value):
