@@ -386,8 +386,6 @@ class PushAndPull(Function):
         self.weights = util.to_tensor(weights)
         if weights.nelement() == 1:
             raise ValueError("`PushAndPull` requires at least two weights.")
-        self.pos_idx = weights >= 0
-        self.attractive_penalty = attractive_penalty(weights[self.pos_idx])
         self.repulsive_penalty = repulsive_penalty(weights[~self.pos_idx])
 
     def forward(self, distances):
