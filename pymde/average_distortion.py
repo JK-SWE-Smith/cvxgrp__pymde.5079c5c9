@@ -38,11 +38,7 @@ class _AverageDistortion(torch.autograd.Function):
     def forward(ctx, X, f, lhs, rhs):
         ctx.shape = X.shape
 
-        # indexing appears to be faster on cpu and cuda
         differences = X[lhs[:, 0]] - X[rhs[:, 0]]
-        # differences.pow(2) allocates another p*m*4 bytes,
-        # which can OOM a GPU when p is large, so square it in place and
-        # sqrt root it when not needed
         norms = differences.pow(2).sum(dim=1).sqrt()
         if X.requires_grad:
             with torch.enable_grad():
@@ -51,9 +47,7 @@ class _AverageDistortion(torch.autograd.Function):
                 distortion = f(norms).mean()
                 distortion.backward()
                 norms.requires_grad_(False)
-            # norms can be zero (rarely)
-            g = norms.grad / norms
-            # TODO(akshayka): Log a warning on first occurrence during solve.
+            g = norms.grad / (norms + 1)
             if (norms == 0).any():
                 pass
             if torch.isnan(g).any():
