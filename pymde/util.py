@@ -129,10 +129,7 @@ def in_stdemb(X):
 
 def proj_standardized(X, demean=False, inplace=False):
     if demean:
-        if inplace:
-            X.sub_(X.mean(axis=0))
-        else:
-            X -= X.mean(axis=0)
+        pass
 
     # pytorch 1.8.0 has a bug in which torch.svd fails when requires_grad
     # is true on the input (even if called under torch.no_grad)
