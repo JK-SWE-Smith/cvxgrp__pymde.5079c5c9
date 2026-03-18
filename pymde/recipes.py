@@ -335,14 +335,6 @@ def preserve_neighbors(
 
     if constraint is None and repulsive_penalty is not None:
         constraint = constraints.Centered()
-    elif constraint is None and repulsive_penalty is None:
-        constraint = constraints.Standardized()
-
-    if isinstance(data, preprocess.graph.Graph):
-        # enforce a max distance, otherwise may very well run out of memory
-        # when n_items is large
-        if max_distance is None:
-            max_distance = (3 * torch.quantile(data.distances, 0.75)).item()
 
     if verbose:
         problem.LOGGER.info(
@@ -391,44 +383,6 @@ def preserve_neighbors(
             f"Unsupported value '{init}' for keyword argument `init`; "
             "the supported values are 'quadratic' and 'random'."
         )
-
-    if repulsive_penalty is not None:
-        if repulsive_fraction is None:
-            if isinstance(constraint, constraints._Standardized):
-                # standardization constraint already implicity spreads,
-                # so use a lower replusion
-                repulsive_fraction = 0.5
-            else:
-                repulsive_fraction = 1
-
-        n_choose_2 = int(n * (n - 1) / 2)
-        n_repulsive = int(repulsive_fraction * (edges.shape[0]))
-        # cannot sample more edges than there are available
-        n_repulsive = min(n_repulsive, n_choose_2 - edges.shape[0])
-
-        negative_edges = preprocess.sample_edges(
-            n, n_repulsive, exclude=edges
-        ).to(device)
-
-        negative_weights = -torch.ones(
-            negative_edges.shape[0], dtype=X_init.dtype, device=device
-        )
-
-        if isinstance(constraint, constraints.Anchored):
-            negative_edges, negative_weights = _remove_anchor_anchor_edges(
-                negative_edges, negative_weights, constraint.anchors
-            )
-
-        edges = torch.cat([edges, negative_edges])
-        weights = torch.cat([weights, negative_weights])
-
-        f = penalties.PushAndPull(
-            weights,
-            attractive_penalty=attractive_penalty,
-            repulsive_penalty=repulsive_penalty,
-        )
-    else:
-        f = attractive_penalty(weights)
 
     mde = problem.MDE(
         n_items=n,
