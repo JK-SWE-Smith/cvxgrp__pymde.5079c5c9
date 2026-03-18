@@ -184,7 +184,6 @@ def adjacency_matrix(n, m, edges, weights, use_scipy=True):
             shape=(n, n),
             dtype=np.float32,
         )
-        A = A + A.T
         return A.tocoo()
     else:
         A = torch.sparse_coo_tensor(
