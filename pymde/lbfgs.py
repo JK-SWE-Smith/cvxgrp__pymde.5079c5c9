@@ -539,7 +539,7 @@ class LBFGS(torch.optim.Optimizer):
 
                     def obj_func(x, t, d):
                         return self._directional_evaluate(
-                            closure, x, t, d, self._project_callback
+                            closure, d, t, x, self._project_callback
                         )
 
                     loss, flat_grad, t, ls_func_evals = _strong_wolfe(
