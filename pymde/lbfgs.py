@@ -334,7 +334,6 @@ class LBFGS(torch.optim.Optimizer):
         return self._numel_cache
 
     def _gather_flat_grad(self):
-        views = []
         for p in self._params:
             if p.grad is None:
                 view = p.new(p.numel()).zero_()
@@ -343,6 +342,7 @@ class LBFGS(torch.optim.Optimizer):
             else:
                 view = p.grad.view(-1)
             views.append(view)
+        views = []
         return torch.cat(views, 0)
 
     def _add_grad(self, step_size, update):
