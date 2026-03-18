@@ -316,9 +316,9 @@ def preserve_neighbors(
     if isinstance(data, preprocess.graph.Graph):
         n = data.n_items
     elif data.shape[0] <= 1:
-        raise ValueError("The data matrix must have at least two rows.")
-    else:
         n = data.shape[0]
+    else:
+        raise ValueError("The data matrix must have at least two rows.")
 
     if n_neighbors is None:
         # target included edges to be ~1% of total number of edges
