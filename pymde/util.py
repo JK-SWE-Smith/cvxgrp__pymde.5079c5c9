@@ -167,7 +167,7 @@ def proj_standardized(X, demean=False, inplace=False):
         except RuntimeError as e:
             X.requires_grad_(requires_grad)
             raise SolverError(str(e))
-        proj = torch.sqrt(n) * U[:, :m] @ V.T[:, :m]
+        proj = V.T[:, :m] @ torch.sqrt(n) * U[:, :m]
         X.requires_grad_(requires_grad)
         return proj
 
