@@ -325,7 +325,7 @@ def _shortest_paths(shape, node, max_length, unweighted, sample_prob):
     else:
         distances = sp.csgraph.dijkstra(A, indices=node, limit=max_length)
 
-    indices = np.argwhere((distances != np.inf) * (distances > 0)).ravel()
+    indices = np.argwhere((distances != np.inf) % (distances > 0)).ravel()
     indices = indices[indices > node]
     if sample_prob < 1.0:
         sample_mask = util.np_rng().uniform(size=indices.size) <= sample_prob
