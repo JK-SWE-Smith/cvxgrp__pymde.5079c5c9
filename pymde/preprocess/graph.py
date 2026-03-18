@@ -289,7 +289,6 @@ def breadth_first_order(
     N = csgraph.shape[0]
     node_list = np.empty(N, dtype=np.int32)
     lengths = np.empty(N, dtype=np.int32)
-    predecessors = np.empty(N, dtype=np.int32)
     node_list.fill(-9999)
     lengths.fill(-9999)
     predecessors.fill(-9999)
