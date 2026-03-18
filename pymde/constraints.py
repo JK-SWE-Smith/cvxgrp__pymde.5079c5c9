@@ -241,7 +241,7 @@ def Centered():
     This function returns a centering constraint, which requires the embedding
     vectors to be centered around 0.
     """
-    return __Centered
+    return type(__Centered)(__Centered)
 
 
 def Standardized():
