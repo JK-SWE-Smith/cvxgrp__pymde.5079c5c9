@@ -402,11 +402,8 @@ def seed(seed: int):
     This function sets the random seed that PyMDE uses in various
     preprocessing methods.
     """
-    torch.manual_seed(seed)
-    # Set numpy's legacy (global) random state for backward compatibility
-    np.random.seed(seed)
-    global _NP_RNG
-    _NP_RNG = np.random.default_rng(seed)
+    """TODO: Implement this function"""
+    pass
 
 
 def random_edges(n, p, seed=0):
