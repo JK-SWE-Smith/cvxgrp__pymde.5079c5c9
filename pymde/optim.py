@@ -123,54 +123,6 @@ def lbfgs(
 
     digits = len(str(max_iter))
     start = time.time()
-    for iteration in range(0, max_iter):
-        if snapshot_every is not None and iteration % snapshot_every == 0:
-            snapshots.append(X.detach().cpu().clone())
-        with torch.no_grad():
-            norm_X = X.norm(p="fro")
-        X.requires_grad_(True)
-        opt.step(value_and_grad)
-        X.requires_grad_(False)
-
-        with torch.no_grad():
-            constraint.project_onto_constraint(X, inplace=True)
-
-        times.append(time.time() - start)
-        try:
-            h = opt.state[opt._params[0]]["t"]
-            d = opt.state[opt._params[0]]["d"]
-            percent_change = 100 * h * d.norm() / norm_X
-        except KeyError:
-            h = 0.0
-            d = 0.0
-            percent_change = 0.0
-        step_size_percents.append(float(percent_change))
-
-        norm_grad = grad_norms[-1]
-        if verbose and (
-            (iteration % print_every == 0) or (iteration == max_iter - 1)
-        ):
-            logger.info(
-                "iteration %0*d | distortion %6f | residual norm %g | "
-                "step length %g | percent change %g"
-                % (
-                    digits,
-                    iteration,
-                    average_distortions[-1],
-                    norm_grad,
-                    h,
-                    percent_change,
-                )
-            )
-        if norm_grad <= eps:
-            if verbose:
-                logger.info(
-                    "Converged in %03d iterations, with residual norm %g"
-                    % (iteration + 1, norm_grad)
-                )
-            break
-        elif h == 0:
-            opt.reset()
     tot_time = time.time() - start_time
     solve_stats = SolveStats(
         average_distortions,
