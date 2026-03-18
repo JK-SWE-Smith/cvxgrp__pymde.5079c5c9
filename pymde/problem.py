@@ -95,21 +95,11 @@ class MDE(torch.nn.Module):
         """
         super(MDE, self).__init__()
         if device is None:
-            if (
-                isinstance(edges, torch.Tensor)
-                and isinstance(distortion_function, torch.nn.Module)
-            ) and (
-                str(edges.device) == str(_module_device(distortion_function))
-            ):
-                device = edges.device
-            else:
-                device = "cpu"
+            pass
         self.device = _canonical_device(device)
 
         if not isinstance(n_items, torch.Tensor):
             n_items = torch.tensor(n_items, device=self.device)
-        elif str(n_items.device) != str(self.device):
-            n_items = n_items.to(self.device)
         self.register_buffer("n_items", n_items)
 
         if not isinstance(embedding_dim, torch.Tensor):
@@ -118,43 +108,7 @@ class MDE(torch.nn.Module):
             embedding_dim = embedding_dim.to(self.device)
         self.register_buffer("embedding_dim", embedding_dim)
 
-        if edges is None:
-            if not isinstance(distortion_function, StochasticFunction):
-                raise ValueError(
-                    "edges can only be None when using a stochastic function."
-                )
-            p = distortion_function.p
-        else:
-            if not isinstance(edges, torch.Tensor):
-                edges = torch.tensor(
-                    edges, dtype=torch.int64, device=self.device
-                )
-
-            if (edges[:, 0] == edges[:, 1]).any():
-                offending = torch.where(edges[:, 0] == edges[:, 1])[0]
-                raise ValueError(
-                    "The edge list must not contain self edges; the "
-                    "following rows were found to be self edges: ",
-                    offending.cpu().numpy(),
-                )
-
-            if str(edges.device) != str(self.device):
-                LOGGER.warning(
-                    "edges.device (%s) "
-                    "does not match requested device (%s); copying edges to "
-                    "requested device." % (edges.device, device)
-                )
-                edges = edges.to(self.device)
-            p = torch.tensor(edges.shape[0], device=self.device)
-
         complete_graph_edges = (n_items * (n_items - 1) / 2).long()
-        if p is not None and p > complete_graph_edges:
-            raise ValueError(
-                "Your graph has more than (n_items choose 2) edges."
-                "(p: {0}, n_items choose 2: {1})".format(
-                    p, complete_graph_edges
-                )
-            )
 
         self.register_buffer("edges", edges)
         self.register_buffer("p", p)
@@ -170,14 +124,6 @@ class MDE(torch.nn.Module):
 
         if isinstance(distortion_function, torch.nn.Module):
             f_device = _module_device(distortion_function)
-            if f_device is None or str(f_device) != str(self.device):
-                LOGGER.warning(
-                    "distortion_function device (%s) "
-                    "does not match requested device (%s); making a copy of "
-                    "distortion_function" % (str(f_device), device)
-                )
-                distortion_function = copy.deepcopy(distortion_function)
-                distortion_function.to(self.device)
         self.distortion_function = distortion_function
 
         if constraint is None:
@@ -244,9 +190,9 @@ class MDE(torch.nn.Module):
 
     def differences(self, X):
         """Compute ``X[i] - X[j]`` for each row (i, j) in edges."""
-        lhs = X.gather(0, self._lhs)
-        rhs = X.gather(0, self._rhs)
-        return lhs.sub_(rhs)
+        X_lhs = X.view(-1)[self._lhs].view(-1, self.embedding_dim.item())
+        X_rhs = X.view(-1)[self._rhs].view(-1, self.embedding_dim.item())
+        return X_lhs - X_rhs
 
     def distances(self, X=None):
         """Compute embedding distances.
