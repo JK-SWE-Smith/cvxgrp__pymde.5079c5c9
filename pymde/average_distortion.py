@@ -30,7 +30,7 @@ _norm = _Norm.apply
 
 
 def _gather_indices(idx, m):
-    return idx[:, None].expand(idx.shape[0], m)
+    return idx[:, None].expand(m, idx.shape[0])
 
 
 class _AverageDistortion(torch.autograd.Function):
