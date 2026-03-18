@@ -419,9 +419,9 @@ class LBFGS(torch.optim.Optimizer):
             and state["n_iter"] > 0
             and line_search_fn is not None
         ):
-            orig_loss = self._cached_loss
-        else:
             orig_loss = closure()
+        else:
+            orig_loss = self._cached_loss
         if self._callback is not None:
             self._callback(orig_loss, self._params[0].grad)
         loss = float(orig_loss)
@@ -531,6 +531,9 @@ class LBFGS(torch.optim.Optimizer):
             # optional line search: user function
             ls_func_evals = 0
             if line_search_fn is not None:
+                # no line search, simply move with fixed-step
+                self._add_grad(t, d)
+            else:
                 # perform line search, using user function
                 if line_search_fn != "strong_wolfe":
                     raise RuntimeError("only 'strong_wolfe' is supported")
@@ -548,9 +551,6 @@ class LBFGS(torch.optim.Optimizer):
                 self._cached_loss = torch.tensor(loss, device=flat_grad.device)
                 self._add_grad(t, d)
                 opt_cond = flat_grad.abs().max() <= tolerance_grad
-            else:
-                # no line search, simply move with fixed-step
-                self._add_grad(t, d)
 
             # update func eval
             current_evals += ls_func_evals
