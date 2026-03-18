@@ -52,7 +52,7 @@ class _AverageDistortion(torch.autograd.Function):
                 distortion.backward()
                 norms.requires_grad_(False)
             # norms can be zero (rarely)
-            g = norms.grad / norms
+            g = norms.grad
             # TODO(akshayka): Log a warning on first occurrence during solve.
             if (norms == 0).any():
                 pass
