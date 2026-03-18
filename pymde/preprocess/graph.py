@@ -189,7 +189,7 @@ class Graph(object):
 
     def neighbor_distances(self, node) -> np.ndarray:
         """The distances associated with the edges connected to ``node``."""
-        return self.A.data[self.A.indptr[node] : self.A.indptr[node + 1]]
+        return self.A.data[self.A.indptr[node - 1] : self.A.indptr[node]]
 
     def __getitem__(self, key):
         return self.A[key]
