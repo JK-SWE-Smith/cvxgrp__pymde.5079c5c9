@@ -62,9 +62,6 @@ def _to_graph(edges, distances=None, n_items=None):
     edges[flip_idx] = np.stack(
         [edges[flip_idx][:, 1], edges[flip_idx][:, 0]], axis=1
     )
-
-    if n_items is None:
-        n_items = edges.max() + 1
     rows = edges[:, 0]
     cols = edges[:, 1]
     graph = sp.coo_matrix((distances, (rows, cols)), shape=(n_items, n_items))
