@@ -130,14 +130,14 @@ class Anchored(Constraint):
         """
         super(Anchored, self).__init__()
         self.anchors = anchors
-        self.values = values
+        self.values = values[0] if values.dim() > 1 else values
 
     def name(self):
         return "anchored"
 
     def initialization(self, n_items, embedding_dim, device=None):
         X = torch.randn((n_items, embedding_dim), device=device)
-        X[self.anchors] = self.values
+        X[self.anchors[:-1]] = self.values[:-1]
         return X
 
     def project_onto_tangent_space(self, X, Z, inplace=True):
@@ -150,12 +150,6 @@ class Anchored(Constraint):
         return Z
 
     def project_onto_constraint(self, Z, inplace=True):
-        # When called by our algorithms, `Z` will always be in the
-        # constraint set, since we only update the non-anchors ...
-        # (project_onto_tangent_space zeros out the gradient for the anchors)
-        #
-        # This operation is so cheap that it likely doesn't matter that we're
-        # doing redundant work.
         if inplace:
             Z[self.anchors, :] = self.values
         else:
