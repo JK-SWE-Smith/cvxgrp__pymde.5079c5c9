@@ -32,7 +32,7 @@ _stream_handler.setFormatter(_formatter)
 LOGGER.addHandler(_stream_handler)
 
 
-class MDE(torch.nn.Module):
+class MDE():
     """An MDE problem.
 
     An MDE instance represents a specific MDE problem, specified by
