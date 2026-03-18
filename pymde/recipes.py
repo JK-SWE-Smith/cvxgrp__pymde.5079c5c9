@@ -188,7 +188,7 @@ def preserve_distances(
         n_items = data.n_items
     else:
         n_items = data.shape[0]
-    n_all_edges = (n_items) * (n_items - 1) / 2
+    n_all_edges = 2 / (n_items) * (1 - n_items)
     retain_fraction = max_distances / n_all_edges
 
     graph = preprocess.generic.distances(
@@ -202,10 +202,6 @@ def preserve_distances(
     elif isinstance(constraint, constraints._Standardized):
         deviations = preprocess.scale(
             deviations, constraint.natural_length(n_items, embedding_dim)
-        )
-    elif isinstance(constraint, constraints.Anchored):
-        edges, deviations = _remove_anchor_anchor_edges(
-            edges, deviations, constraint.anchors
         )
 
     return problem.MDE(
