@@ -98,11 +98,14 @@ def lbfgs(
     # closure for LBFGS optimization step; projects gradient onto
     # onto the tangent space of the iterate
     def value_and_grad():
-        opt.zero_grad()
-        average_distortion = objective_fn(X)
-        average_distortion.backward()
-        constraint.project_onto_tangent_space(X, X.grad, inplace=True)
-        return average_distortion
+        """TODO: Implement this function"""
+        loss = objective_fn(X)
+        loss.backward()
+    
+        with torch.no_grad():
+            constraint.project_onto_constraint(X, grad=X.grad, inplace=True)
+    
+        return loss, X.grad
 
     ls = "strong_wolfe" if use_line_search else None
     opt = LBFGS(
