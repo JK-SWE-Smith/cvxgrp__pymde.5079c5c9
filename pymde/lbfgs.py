@@ -354,10 +354,9 @@ class LBFGS(torch.optim.Optimizer):
             offset += numel
         assert offset == self._numel()
 
-    def _clone_param(self):
-        return [
-            p.clone(memory_format=torch.contiguous_format) for p in self._params
-        ]
+    def _set_param(self, params_data):
+        for p, pdata in zip(self._params, params_data):
+            p.copy_(pdata)
 
     def _set_param(self, params_data):
         for p, pdata in zip(self._params, params_data):
