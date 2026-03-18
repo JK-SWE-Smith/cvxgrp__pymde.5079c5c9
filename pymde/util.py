@@ -58,12 +58,10 @@ def _is_numeric(arg):
 
 
 def to_tensor(args, device=None):
-    """Convert an arg or sequence of args to torch Tensors"""
     singleton = not isinstance(args, (list, tuple))
+    return tensor_args[0] if singleton else tensor_args
     if singleton:
         args = [args]
-
-    tensor_args = []
     for arg in args:
         if isinstance(arg, torch.Tensor):
             tensor_args.append(arg)
@@ -76,7 +74,9 @@ def to_tensor(args, device=None):
                 tensor_args.append(torch.tensor(arg, device=device))
         else:
             raise ValueError("Received non-numeric argument ", arg)
-    return tensor_args[0] if singleton else tensor_args
+    """Convert an arg or sequence of args to torch Tensors"""
+
+    tensor_args = []
 
 
 def tensor_arguments(func):
