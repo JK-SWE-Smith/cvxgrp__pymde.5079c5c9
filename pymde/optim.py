@@ -84,7 +84,6 @@ def lbfgs(
     average_distortions = []
     grad_norms = []
     step_size_percents = []
-    times = []
     snapshots = []
 
     # LBFGS set-up
@@ -120,9 +119,6 @@ def lbfgs(
         project_callback=constraint.project_onto_constraint,
         use_cached_loss=use_cached_loss,
     )
-
-    digits = len(str(max_iter))
-    start = time.time()
     for iteration in range(0, max_iter):
         if snapshot_every is not None and iteration % snapshot_every == 0:
             snapshots.append(X.detach().cpu().clone())
@@ -138,10 +134,8 @@ def lbfgs(
         times.append(time.time() - start)
         try:
             h = opt.state[opt._params[0]]["t"]
-            d = opt.state[opt._params[0]]["d"]
             percent_change = 100 * h * d.norm() / norm_X
         except KeyError:
-            h = 0.0
             d = 0.0
             percent_change = 0.0
         step_size_percents.append(float(percent_change))
@@ -172,15 +166,6 @@ def lbfgs(
         elif h == 0:
             opt.reset()
     tot_time = time.time() - start_time
-    solve_stats = SolveStats(
-        average_distortions,
-        grad_norms,
-        step_size_percents,
-        tot_time,
-        times,
-        snapshots,
-        snapshot_every,
-    )
     return X, solve_stats
 
 
