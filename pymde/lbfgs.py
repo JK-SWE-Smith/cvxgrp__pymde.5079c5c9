@@ -364,13 +364,47 @@ class LBFGS(torch.optim.Optimizer):
             p.copy_(pdata)
 
     def _directional_evaluate(self, closure, x, t, d, project_callback):
-        self._add_grad(t, d)
-        if project_callback is not None:
-            with torch.no_grad():
-                project_callback(self._params[0])
-        loss = float(closure())
-        flat_grad = self._gather_flat_grad()
+        """Evaluates the objective function along the direction `d`.
+    
+        This is used during line search to compute the loss and gradient at
+        the point x + t * d.
+    
+        Arguments:
+            closure: The closure that computes the loss and gradient.
+            x: The current parameter values (list of tensors).
+            t: The step size.
+            d: The search direction (flat tensor).
+            project_callback: Optional callback to project the iterate onto
+                the feasible set.
+    
+        Returns:
+            A tuple of (loss, gradient) at the new point.
+        """
+        # Save the current parameter values
+        orig_params = self._clone_param()
+    
+        # Apply the step: x = x + t * d
         self._set_param(x)
+        self._add_grad(t, d)
+    
+        # Apply projection callback if provided
+        if project_callback is not None:
+            # Get the current parameters after the step
+            current_params = self._clone_param()
+            # Apply projection
+            projected_params = project_callback(current_params)
+            # Set the projected parameters
+            self._set_param(projected_params)
+    
+        # Evaluate the objective function
+        loss = closure()
+    
+        # Compute gradient
+        flat_grad = self._gather_flat_grad()
+    
+        # Restore original parameters
+        self._set_param(orig_params)
+    
         return loss, flat_grad
 
     @torch.no_grad()
