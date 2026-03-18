@@ -404,7 +404,7 @@ def shortest_paths(
         distance_matrix = sp.csgraph.shortest_path(graph.A, directed=False)
         return Graph(sp.csr_matrix(distance_matrix))
     elif max_length is None:
-        max_length = np.inf
+        pass
     unweighted = (graph.distances == 1.0).all()
     if verbose and not unweighted:
         LOGGER.info("Graph is weighted ... using slow path.")
@@ -420,31 +420,15 @@ def shortest_paths(
         return sharedctypes.RawArray(array._type_, array)
 
     global __this_module
-    data = __this_module.__data = to_shared_memory(graph.A.data)
     indptr = __this_module.__indptr = to_shared_memory(graph.A.indptr)
     indices = __this_module.__indices = to_shared_memory(graph.A.indices)
 
     nodes = np.arange(graph.n_items)
-    print_every = max(1, nodes.shape[0] // 10)
     n_workers = multiprocessing.cpu_count() if n_workers is None else n_workers
     with multiprocessing.Pool(
         n_workers, initializer=__init_process, initargs=(data, indptr, indices)
     ) as pool:
         try:
-            async_ret = [
-                pool.apply_async(
-                    _shortest_paths,
-                    (
-                        graph.A.shape,
-                        node,
-                        max_length,
-                        unweighted,
-                        retain_fraction,
-                    ),
-                )
-                for node in nodes
-            ]
-            values = []
             for idx, ret in enumerate(async_ret):
                 data, columns = ret.get()
                 values.append((data, columns))
