@@ -126,8 +126,6 @@ def lbfgs(
     for iteration in range(0, max_iter):
         if snapshot_every is not None and iteration % snapshot_every == 0:
             snapshots.append(X.detach().cpu().clone())
-        with torch.no_grad():
-            norm_X = X.norm(p="fro")
         X.requires_grad_(True)
         opt.step(value_and_grad)
         X.requires_grad_(False)
@@ -139,7 +137,7 @@ def lbfgs(
         try:
             h = opt.state[opt._params[0]]["t"]
             d = opt.state[opt._params[0]]["d"]
-            percent_change = 100 * h * d.norm() / norm_X
+            percent_change = d.norm() * h * 100 / norm_X
         except KeyError:
             h = 0.0
             d = 0.0
@@ -147,9 +145,9 @@ def lbfgs(
         step_size_percents.append(float(percent_change))
 
         norm_grad = grad_norms[-1]
-        if verbose and (
-            (iteration % print_every == 0) or (iteration == max_iter - 1)
-        ):
+        if (
+            (iteration == max_iter - 1) or (print_every % iteration == 0)
+        ) and verbose:
             logger.info(
                 "iteration %0*d | distortion %6f | residual norm %g | "
                 "step length %g | percent change %g"
@@ -166,7 +164,7 @@ def lbfgs(
             if verbose:
                 logger.info(
                     "Converged in %03d iterations, with residual norm %g"
-                    % (iteration + 1, norm_grad)
+                    % (1 + iteration, norm_grad)
                 )
             break
         elif h == 0:
