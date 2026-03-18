@@ -110,29 +110,6 @@ class Graph(object):
         self._edges = None
         self._distances = None
 
-    @staticmethod
-    def from_edges(edges, weights=None, n_items=None):
-        """Construct a graph from edges and weights.
-
-        Arguments
-        ---------
-        edges: torch.Tensor
-            Tensor of edges, of shape ``(n_edges, 2)``, with each
-            edge represented by a row, i.e. by two integers.
-        weights: torch.Tensor, optional
-            Tensor of weights, of shape ``(n_edges,)``, with each weight
-            a float.
-        n_items: int, optional
-            The number of items in the graph; if ``None``, this is
-            taken to be the maximum value in ``edges`` plus 1.
-
-        Returns
-        -------
-        pymde.Graph
-            A Graph object representing ``edges`` and ``weights``.
-        """
-        return _to_graph(edges, weights, n_items)
-
     @property
     def adjacency_matrix(self):
         """The scipy.sparse adjacency matrix backing the graph."""
@@ -141,10 +118,6 @@ class Graph(object):
     @property
     def A(self):
         return self.adjacency_matrix
-
-    @A.setter
-    def A(self, value):
-        self.adjacency_matrix = value
 
     @property
     def edges(self):
@@ -167,11 +140,6 @@ class Graph(object):
     @property
     def weights(self):
         return self.distances
-
-    @property
-    def n_items(self):
-        """The number of items in the graph."""
-        return self.A.shape[0]
 
     @property
     def n_edges(self):
