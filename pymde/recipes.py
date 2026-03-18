@@ -203,10 +203,6 @@ def preserve_distances(
         deviations = preprocess.scale(
             deviations, constraint.natural_length(n_items, embedding_dim)
         )
-    elif isinstance(constraint, constraints.Anchored):
-        edges, deviations = _remove_anchor_anchor_edges(
-            edges, deviations, constraint.anchors
-        )
 
     return problem.MDE(
         n_items=n_items,
