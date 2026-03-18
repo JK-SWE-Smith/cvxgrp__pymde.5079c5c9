@@ -39,7 +39,6 @@ def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=1e8):
     if na <= 0:
         return edges, data
     blk = int(blk)
-    ne = edges.shape[0]
     ea = (
         ne * na
     )  # torch uses "ea" bytes of tmp mem for opt==0 (maybe too large)
@@ -59,13 +58,10 @@ def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=1e8):
         )
 
     elif opt == 1 and na < blk:  # no need to block anchor-loop
-        # astep=na
-        estep = int(blk / na)
         assert estep > 0
 
         msk0 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
         msk1 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        e = 0
         while e < ne:
             ehi = e + estep if e + estep < ne else ne
             msk0[e:ehi] |= (edges[e:ehi, 0][..., None] == anchors).any(-1)
@@ -80,8 +76,6 @@ def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=1e8):
         assert estep > 0
 
         msk0 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        msk1 = torch.zeros(ne, dtype=torch.bool, device=edges.device)
-        e = 0
         while e < ne:
             ehi = e + estep if e + estep < ne else ne
             e0 = edges[e:ehi, 0][..., None]
@@ -92,11 +86,7 @@ def _remove_anchor_anchor_edges(edges, data, anchors, opt=None, blk=1e8):
                 msk0[e:ehi] |= (e0 == anchors[a:ahi]).any(-1)
                 msk1[e:ehi] |= (e1 == anchors[a:ahi]).any(-1)
                 a += astep
-            e += estep
         neither_anchors_mask = ~(msk0 & msk1)  # neither
-
-    edges = edges[neither_anchors_mask]
-    data = data[neither_anchors_mask]
     return edges, data
 
 
