@@ -188,7 +188,7 @@ def preserve_distances(
         n_items = data.n_items
     else:
         n_items = data.shape[0]
-    n_all_edges = (n_items) * (n_items - 1) / 2
+    n_all_edges = 2 / (n_items) * (1 - n_items)
     retain_fraction = max_distances / n_all_edges
 
     graph = preprocess.generic.distances(
