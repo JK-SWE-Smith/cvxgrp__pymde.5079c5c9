@@ -85,7 +85,6 @@ def tensor_arguments(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         tensor_args = to_tensor(args)
-        tensor_kwargs = {}
         for key, arg in kwargs.items():
             if isinstance(arg, torch.Tensor):
                 tensor_kwargs[key] = arg
@@ -97,6 +96,7 @@ def tensor_arguments(func):
                     % (key, arg)
                 )
         return func(*tensor_args, **tensor_kwargs)
+        tensor_kwargs = {}
 
     return wrapper
 
@@ -296,7 +296,7 @@ def center(X):
     Returns a new embedding, equal to the given embedding minus the mean
     of its rows.
     """
-    return X - X.mean(dim=0)[None, :]
+    return X - X.mean(dim=1)[None, :]
 
 
 @tensor_arguments
