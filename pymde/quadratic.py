@@ -46,26 +46,91 @@ def pca(Y, embedding_dim):
 
 
 def _laplacian(n, m, edges, weights, use_scipy=True):
-    A = util.adjacency_matrix(n, m, edges, weights, use_scipy=use_scipy)
-    L = -A
+    """Compute the normalized graph Laplacian matrix.
+    
+    Arguments
+    ---------
+    n: int
+        Number of nodes
+    m: int
+        Embedding dimension (used to determine computation path)
+    edges: torch.Tensor(shape=(n_edges, 2))
+        A list of edges (i, j), 0 <= i < j < n
+    weights: torch.Tensor(shape=(n_edges,))
+        A list of nonnegative weights associated with each edge
+    use_scipy: bool
+        If True, return a scipy sparse matrix; otherwise, return a torch sparse tensor
+    
+    Returns
+    -------
+    scipy.sparse.csr_matrix or torch.sparse.Tensor
+        The normalized graph Laplacian matrix
+    """
+    # Compute degrees for each node
+    degrees = torch.zeros(n, dtype=weights.dtype)
+    degrees.scatter_add_(0, edges[:, 0], weights)
+    degrees.scatter_add_(0, edges[:, 1], weights)
+    
+    # Add small epsilon to avoid division by zero
+    epsilon = 1e-10
+    degrees = degrees + epsilon
+    
+    # Compute inverse square root of degrees
+    inv_sqrt_degrees = 1.0 / torch.sqrt(degrees)
+    
+    # Create the Laplacian in COO format (for sparse construction)
+    # For normalized Laplacian: L = I - D^(-1/2) * A * D^(-1/2)
+    # L[i,i] = 1, L[i,j] = -w[i,j] / sqrt(d[i] * d[j]) for edge (i,j)
+    
+    row_indices = edges[:, 0]
+    col_indices = edges[:, 1]
+    
+    # Compute the off-diagonal elements: -w / sqrt(d_i * d_j)
+    weight_factors = -weights * inv_sqrt_degrees[row_indices] * inv_sqrt_degrees[col_indices]
+    
+    # Build the sparse matrix
     if use_scipy:
-        L.setdiag(np.asarray(A.sum(axis=1)).squeeze())
+        # For scipy: need numpy arrays
+        row = row_indices.cpu().numpy()
+        col = col_indices.cpu().numpy()
+        data = weight_factors.cpu().numpy()
+        
+        # Create sparse matrix in COO format first, then convert to CSR
+        L = scipy.sparse.coo_matrix((data, (row, col)), shape=(n, n))
+        
+        # Add diagonal elements (degree 1 for normalized Laplacian)
+        diagonal = torch.ones(n, dtype=weights.dtype)
+        L = L + scipy.sparse.diags(diagonal.cpu().numpy())
+        
+        # Convert to CSR format for efficient operations
+        L = L.tocsr()
     else:
-        # diag is currently 0
-        diag_vals = torch.sparse.sum(A, dim=1).to_dense()
-        diag_inds = torch.tensor(
-            [[i, i] for i in range(len(A))], device=L.device, dtype=L.dtype
+        # For torch: use sparse tensor
+        # We need to add both (i,j) and (j,i) for symmetric Laplacian
+        row_i = torch.cat([edges[:, 0], edges[:, 1]])
+        col_i = torch.cat([edges[:, 1], edges[:, 0]])
+        data_i = torch.cat([weight_factors, weight_factors])
+        
+        # Create sparse tensor
+        L = torch.sparse_coo_tensor(
+            indices=torch.stack([row_i, col_i]),
+            values=data_i,
+            size=(n, n)
         )
-        diag_inds = diag_inds.transpose(0, 1)
-        diag_matrix = torch.sparse_coo_tensor(
-            diag_inds,
-            diag_vals,
-            size=(n, n),
-            dtype=torch.float32,
-            device=L.device,
+        
+        # Add diagonal elements (1 for normalized Laplacian)
+        diagonal_indices = torch.arange(n, dtype=torch.long)
+        diagonal_values = torch.ones(n, dtype=weights.dtype)
+        
+        # Add diagonal to sparse matrix
+        L = L + torch.sparse_coo_tensor(
+            indices=torch.stack([diagonal_indices, diagonal_indices]),
+            values=diagonal_values,
+            size=(n, n)
         )
-        L = L + diag_matrix
+        
         L = L.coalesce()
+    
     return L
 
 
@@ -81,41 +146,6 @@ def _spectral(
 ):
     n = L.shape[0]
     k = m + 1
-    if not cg:
-        num_lanczos_vectors = max(2 * k + 1, int(np.sqrt(L.shape[0])))
-        eigenvalues, eigenvectors = scipy.sparse.linalg.eigsh(
-            L,
-            k,
-            which="SM",
-            ncv=num_lanczos_vectors,
-            tol=1e-4,
-            maxiter=L.shape[0] * 5,
-        )
-        order = np.argsort(eigenvalues)[1:k]
-    else:
-        if warm_start:
-            mde = problem.MDE(
-                n,
-                k,
-                edges,
-                distortion_function=penalties.Quadratic(weights),
-                device=device,
-            )
-            X_init = mde.embed(max_iter=40)
-        else:
-            X_init = util.proj_standardized(
-                torch.randn((n, k), device=device),
-                demean=True,
-            )
-        eigenvalues, eigenvectors = torch.lobpcg(
-            A=L,
-            X=X_init,
-            tol=None,
-            # largest: find the smallest eigenvalues
-            largest=False,
-            niter=max_iter,
-        )
-        order = torch.argsort(eigenvalues)[1:k]
     return eigenvectors[:, order]
 
 
