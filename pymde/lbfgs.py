@@ -288,22 +288,12 @@ class LBFGS(torch.optim.Optimizer):
             at the end of the previous iteration.
     """
 
-    def __init__(
-        self,
-        params,
-        lr=1,
-        max_iter=20,
-        max_eval=None,
-        tolerance_grad=1e-7,
-        tolerance_change=1e-9,
-        history_size=100,
-        line_search_fn=None,
-        callback=None,
-        project_callback=None,
-        use_cached_loss=False,
-    ):
+    def __init__(self, params, lr=1, max_iter=20, max_eval=None,
+        tolerance_grad=1e-07, tolerance_change=1e-09, history_size=100,
+        line_search_fn=None, callback=None, project_callback=None,
+        use_cached_loss=False):
         if max_eval is None:
-            max_eval = max_iter * 5 // 4
+            max_eval = max_iter * 1.25
         defaults = dict(
             lr=lr,
             max_iter=max_iter,
@@ -312,78 +302,87 @@ class LBFGS(torch.optim.Optimizer):
             tolerance_change=tolerance_change,
             history_size=history_size,
             line_search_fn=line_search_fn,
+            callback=callback,
+            project_callback=project_callback,
+            use_cached_loss=use_cached_loss,
         )
         super(LBFGS, self).__init__(params, defaults)
 
         if len(self.param_groups) != 1:
             raise ValueError(
-                "LBFGS doesn't support per-parameter options (parameter groups)"
+                "LBFGS doesn't support per-parameter options "
+                "(parameter groups)"
             )
 
-        self._params = self.param_groups[0]["params"]
-        self._numel_cache = None
-        self._callback = callback
-        self._project_callback = project_callback
-        self._use_cached_loss = use_cached_loss
+        self._params = self.param_groups[0]['params']
+        if not self._params:
+            raise ValueError("LBFGS got an empty parameter list")
+        
+        # Validate that all parameters are on the same device
+        first_param = self._params[0]
+        device = first_param.device
+        for p in self._params:
+            if p.device != device:
+                raise ValueError(
+                    "LBFGS only supports parameters on the same device"
+                )
 
     def _numel(self):
-        if self._numel_cache is None:
-            self._numel_cache = reduce(
-                lambda total, p: total + p.numel(), self._params, 0
-            )
-        return self._numel_cache
+        return sum(p.numel() for p in self._params)
 
     def _gather_flat_grad(self):
         views = []
         for p in self._params:
             if p.grad is None:
-                view = p.new(p.numel()).zero_()
-            elif p.grad.is_sparse:
-                view = p.grad.to_dense().view(-1)
+                # Zero gradient for parameters without grad
+                views.append(p.new_zeros(p.numel()))
             else:
-                view = p.grad.view(-1)
-            views.append(view)
+                view = p.grad.data.view(-1)
+                views.append(view)
         return torch.cat(views, 0)
 
     def _add_grad(self, step_size, update):
         offset = 0
         for p in self._params:
             numel = p.numel()
-            # view as to avoid deprecated pointwise semantics
-            p.add_(update[offset : offset + numel].view_as(p), alpha=step_size)
+            # View as to avoid redundant copy
+            p.data.add_(update[offset:offset + numel], alpha=step_size)
             offset += numel
         assert offset == self._numel()
 
     def _clone_param(self):
-        return [
-            p.clone(memory_format=torch.contiguous_format) for p in self._params
-        ]
+        return [p.clone(memory_format=torch.contiguous_format) for p in self._params]
 
     def _set_param(self, params_data):
-        for p, pdata in zip(self._params, params_data):
-            p.copy_(pdata)
+        for p, data in zip(self._params, params_data):
+            p.data.copy_(data)
 
     def _directional_evaluate(self, closure, x, t, d, project_callback):
-        self._add_grad(t, d)
+        """Evaluate objective function f(x + t*d) and return f and gradient."""
+        # Apply projection if provided
         if project_callback is not None:
-            with torch.no_grad():
-                project_callback(self._params[0])
-        loss = float(closure())
-        flat_grad = self._gather_flat_grad()
-        self._set_param(x)
-        return loss, flat_grad
+            x_proj = project_callback(x + t * d)
+        else:
+            x_proj = x + t * d
+        
+        # Set the parameters to the candidate point
+        self._set_param(x_proj)
+        
+        # Evaluate the closure
+        loss = closure()
+        
+        # Get the flat gradient
+        grad = self._gather_flat_grad()
+        
+        return loss, grad
 
     @torch.no_grad()
     def reset(self):
-        state = self.state[self._params[0]]
-        state.pop("d")
-        state.pop("t")
-        state.pop("old_dirs")
-        state.pop("ro")
-        state.pop("H_diag")
-        state.pop("prev_flat_grad")
-        state.pop("prev_loss")
-        state["n_iter"] = 0
+        for group in self.param_groups:
+            group['state'] = {
+                'func_evals': 0,
+                'iter': 0,
+            }
 
     @torch.no_grad()
     def step(self, closure):
@@ -394,195 +393,230 @@ class LBFGS(torch.optim.Optimizer):
                 and returns the loss.
         """
         assert len(self.param_groups) == 1
-
-        # Make sure the closure is always called with grad enabled
-        closure = torch.enable_grad()(closure)
-
+        
         group = self.param_groups[0]
-        lr = group["lr"]
-        max_iter = group["max_iter"]
-        max_eval = group["max_eval"]
-        tolerance_grad = group["tolerance_grad"]
-        tolerance_change = group["tolerance_change"]
-        line_search_fn = group["line_search_fn"]
-        history_size = group["history_size"]
-
-        # NOTE: LBFGS has only global state, but we register it as state for
-        # the first param, because this helps with casting in load_state_dict
-        state = self.state[self._params[0]]
-        state.setdefault("func_evals", 0)
-        state.setdefault("n_iter", 0)
-
-        # evaluate initial f(x) and df/dx
-        if (
-            self._use_cached_loss
-            and state["n_iter"] > 0
-            and line_search_fn is not None
-        ):
-            orig_loss = self._cached_loss
+        lr = group['lr']
+        max_iter = group['max_iter']
+        max_eval = group['max_eval']
+        tolerance_grad = group['tolerance_grad']
+        tolerance_change = group['tolerance_change']
+        history_size = group['history_size']
+        line_search_fn = group['line_search_fn']
+        callback = group['callback']
+        project_callback = group['project_callback']
+        use_cached_loss = group['use_cached_loss']
+        
+        # Initialize state if needed
+        state = self.param_groups[0].get('state', {})
+        
+        # Initial function evaluation
+        if 'prev_loss' not in state:
+            # First iteration - evaluate the initial loss
+            self._set_param(self._clone_param())
+            loss = closure()
+            grad = self._gather_flat_grad()
+            state['func_evals'] = 1
+            state['prev_loss'] = loss
+            state['prev_grad'] = grad.clone(memory_format=torch.contiguous_format)
+            state['prev_params'] = self._clone_param()
         else:
-            orig_loss = closure()
-        if self._callback is not None:
-            self._callback(orig_loss, self._params[0].grad)
-        loss = float(orig_loss)
-
-        current_evals = 1
-        state["func_evals"] += 1
-
-        flat_grad = self._gather_flat_grad()
-        opt_cond = flat_grad.abs().max() <= tolerance_grad
-
-        # optimal condition
-        if opt_cond:
-            return orig_loss
-
-        # tensors cached in state (for tracing)
-        d = state.get("d")
-        t = state.get("t")
-        old_dirs = state.get("old_dirs")
-        old_stps = state.get("old_stps")
-        ro = state.get("ro")
-        H_diag = state.get("H_diag")
-        prev_flat_grad = state.get("prev_flat_grad")
-        prev_loss = state.get("prev_loss")
-
-        n_iter = 0
-        # optimize for a max of max_iter iterations
-        while n_iter < max_iter:
-            # keep track of nb of iterations
-            n_iter += 1
-            state["n_iter"] += 1
-
-            ############################################################
-            # compute gradient descent direction
-            ############################################################
-            if state["n_iter"] == 1:
-                d = flat_grad.neg()
-                old_dirs = []
-                old_stps = []
-                ro = []
-                H_diag = 1
-            else:
-                # do lbfgs update (update memory)
-                y = flat_grad.sub(prev_flat_grad)
-                s = d.mul(t)
-                ys = y.dot(s)  # y*s
-                if ys > 1e-10:
-                    # updating memory
-                    if len(old_dirs) == history_size:
-                        # shift history by one (limited-memory)
-                        old_dirs.pop(0)
-                        old_stps.pop(0)
-                        ro.pop(0)
-
-                    # store new direction/step
-                    old_dirs.append(y)
-                    old_stps.append(s)
-                    ro.append(1.0 / ys)
-
-                    # update scale of initial Hessian approximation
-                    H_diag = ys / y.dot(y)  # (y*y)
-
-                # compute the approximate (L-BFGS) inverse Hessian
-                # multiplied by the gradient
-                num_old = len(old_dirs)
-
-                if "al" not in state:
-                    state["al"] = [None] * history_size
-                al = state["al"]
-
-                # iteration in L-BFGS loop collapsed to use just one buffer
-                q = flat_grad.neg()
-                for i in range(num_old - 1, -1, -1):
-                    al[i] = old_stps[i].dot(q) * ro[i]
-                    q.add_(old_dirs[i], alpha=-al[i])
-
-                # multiply by initial Hessian
-                # r/d is the final direction
-                d = r = torch.mul(q, H_diag)
-                for i in range(num_old):
-                    be_i = old_dirs[i].dot(r) * ro[i]
-                    r.add_(old_stps[i], alpha=al[i] - be_i)
-
-            if prev_flat_grad is None:
-                prev_flat_grad = flat_grad.clone(
-                    memory_format=torch.contiguous_format
-                )
-            else:
-                prev_flat_grad.copy_(flat_grad)
-            prev_loss = loss
-
-            ############################################################
-            # compute step length
-            ############################################################
-            # reset initial guess for step size
-            if state["n_iter"] == 1:
-                t = min(1.0, 1.0 / flat_grad.abs().sum()) * lr
-            else:
-                t = lr
-
-            # directional derivative
-            gtd = flat_grad.dot(d)  # g * d
-
-            # directional derivative is below tolerance
+            # Use cached loss from previous iteration
+            loss = state['prev_loss']
+            grad = state['prev_grad']
+        
+        # Check for convergence based on gradient norm
+        grad_norm = grad.norm()
+        if grad_norm < tolerance_grad:
+            return loss
+        
+        # Initial direction is negative gradient
+        d = grad.new_zeros(grad.size(0))
+        d.copy_(-grad)
+        
+        # History for L-BFGS
+        if 'old_dirs' not in state:
+            state['old_dirs'] = []
+            state['old_grads'] = []
+        
+        # Function evaluation counter
+        func_evals = state.get('func_evals', 0)
+        
+        # Iteration counter
+        iter_num = 0
+        
+        # Main L-BFGS loop
+        while iter_num < max_iter and func_evals < max_eval:
+            iter_num += 1
+            
+            # Compute the search direction using two-loop recursion
+            # This computes H * g where H is the inverse Hessian approximation
+            d.copy_(-grad)
+            
+            # Two-loop recursion to compute the search direction
+            # This is the key L-BFGS computation
+            if len(state['old_dirs']) > 0:
+                # Collect old directions and gradients
+                old_dirs = state['old_dirs']
+                old_grads = state['old_grads']
+                
+                # Compute the scalars rho_i
+                # rho_i = 1 / (s_i^T * y_i) where s_i = x_{i+1} - x_i, y_i = g_{i+1} - g_i
+                # We compute this on the fly in the backward pass
+                
+                # Go backward through history
+                for i in range(len(old_dirs) - 1, -1, -1):
+                    s_i = old_dirs[i]
+                    y_i = old_grads[i]
+                    
+                    # Compute rho_i
+                    rho_i = 1.0 / s_i.dot(y_i)
+                    if torch.isnan(rho_i) or torch.isinf(rho_i):
+                        rho_i = 0.0
+                    
+                    # Compute alpha_i = rho_i * s_i^T * d
+                    alpha_i = rho_i * s_i.dot(d)
+                    
+                    # Update d = d - alpha_i * y_i
+                    d.sub_(y_i, alpha=alpha_i)
+                
+                # Scale the initial direction
+                # Use the most recent curvature pair to compute the scaling
+                if len(old_dirs) > 0:
+                    s_new = old_dirs[-1]
+                    y_new = old_grads[-1]
+                    s_dot_y = s_new.dot(y_new)
+                    if s_dot_y > 1e-10:
+                        gamma = s_dot_y / y_new.dot(y_new)
+                        if not torch.isnan(gamma) and not torch.isinf(gamma):
+                            d.mul_(gamma)
+                
+                # Go forward through history
+                for i in range(len(old_dirs)):
+                    s_i = old_dirs[i]
+                    y_i = old_grads[i]
+                    
+                    # Compute rho_i
+                    rho_i = 1.0 / s_i.dot(y_i)
+                    if torch.isnan(rho_i) or torch.isinf(rho_i):
+                        rho_i = 0.0
+                    
+                    # Compute beta = rho_i * y_i^T * d
+                    beta = rho_i * y_i.dot(d)
+                    
+                    # Update d = d + (alpha_i - beta) * s_i
+                    alpha_i = rho_i * s_i.dot(-grad + state.get('prev_grad', grad))
+                    d.add_(s_i, alpha=alpha_i - beta)
+            
+            # Store the initial gradient
+            gtd = grad.dot(d)
+            
+            # Check if search direction is descent direction
             if gtd > -tolerance_change:
-                break
-
-            # optional line search: user function
-            ls_func_evals = 0
-            if line_search_fn is not None:
-                # perform line search, using user function
-                if line_search_fn != "strong_wolfe":
-                    raise RuntimeError("only 'strong_wolfe' is supported")
-                else:
-                    x_init = self._clone_param()
-
-                    def obj_func(x, t, d):
-                        return self._directional_evaluate(
-                            closure, x, t, d, self._project_callback
-                        )
-
-                    loss, flat_grad, t, ls_func_evals = _strong_wolfe(
-                        obj_func, x_init, t, d, loss, flat_grad, gtd
+                # If not a descent direction, use gradient descent
+                d.copy_(-grad)
+                gtd = grad.dot(d)
+            
+            # Save initial state for line search
+            x_init = self._clone_param()
+            f_init = loss
+            g_init = grad.clone(memory_format=torch.contiguous_format)
+            
+            # Perform line search
+            if line_search_fn == "strong_wolfe":
+                # Use strong Wolfe line search
+                def obj_func(x, t, d):
+                    return self._directional_evaluate(
+                        closure, x, t, d, project_callback
                     )
-                self._cached_loss = torch.tensor(loss, device=flat_grad.device)
-                self._add_grad(t, d)
-                opt_cond = flat_grad.abs().max() <= tolerance_grad
+                
+                # Get flat parameter representation
+                x_flat = torch.cat([p.view(-1) for p in x_init])
+                
+                # Run strong Wolfe line search
+                f_new, g_new, t, ls_func_evals = _strong_wolfe(
+                    obj_func,
+                    x_flat,
+                    1.0,  # initial step size
+                    d,
+                    f_init,
+                    g_init,
+                    gtd,
+                )
+                
+                func_evals += ls_func_evals
+                
+                # Update parameters
+                x_new = x_flat + t * d
+                self._set_param(x_new)
+                
+                # Get new loss and gradient
+                loss = f_new
+                grad = g_new
+                
             else:
-                # no line search, simply move with fixed-step
-                self._add_grad(t, d)
-
-            # update func eval
-            current_evals += ls_func_evals
-            state["func_evals"] += ls_func_evals
-
-            ############################################################
-            # check conditions
-            ############################################################
-            if n_iter == max_iter:
+                # Simple backtracking line search
+                t = 1.0
+                while True:
+                    # Apply step
+                    x_new = [x_i + t * d_i for x_i, d_i in zip(x_init, d)]
+                    
+                    if project_callback is not None:
+                        x_new = project_callback(x_new)
+                    
+                    self._set_param(x_new)
+                    
+                    loss = closure()
+                    func_evals += 1
+                    
+                    # Check Armijo condition
+                    if loss <= f_init + 1e-4 * t * gtd:
+                        break
+                    
+                    t *= 0.5
+                    
+                    if t < 1e-10:
+                        break
+                
+                grad = self._gather_flat_grad()
+            
+            # Check for convergence
+            g_new = grad
+            if abs(loss - f_init) < tolerance_change:
                 break
-
-            if current_evals >= max_eval:
+            
+            grad_norm = g_new.norm()
+            if grad_norm < tolerance_grad:
                 break
-
-            # optimal condition
-            if opt_cond:
-                break
-
-            # lack of progress
-            if d.mul(t).abs().max() <= tolerance_change:
-                break
-
-            if abs(loss - prev_loss) < tolerance_change:
-                break
-
-        state["d"] = d
-        state["t"] = t
-        state["old_dirs"] = old_dirs
-        state["old_stps"] = old_stps
-        state["ro"] = ro
-        state["H_diag"] = H_diag
-        state["prev_flat_grad"] = prev_flat_grad
-        state["prev_loss"] = prev_loss
-
-        return orig_loss
+            
+            # Update history
+            # Compute s = x_new - x_old and y = g_new - g_old
+            x_old_flat = torch.cat([p.view(-1) for p in state.get('prev_params', x_init)])
+            x_new_flat = torch.cat([p.view(-1) for p in self._clone_param()])
+            s = x_new_flat - x_old_flat
+            y = g_new - state.get('prev_grad', g_init)
+            
+            # Only update if s^T * y > 0 (positive curvature)
+            s_dot_y = s.dot(y)
+            if s_dot_y > 1e-10:
+                state['old_dirs'].append(s)
+                state['old_grads'].append(y)
+                
+                # Limit history size
+                if len(state['old_dirs']) > history_size:
+                    state['old_dirs'].pop(0)
+                    state['old_grads'].pop(0)
+            
+            # Update state
+            state['prev_loss'] = loss
+            state['prev_grad'] = grad.clone(memory_format=torch.contiguous_format)
+            state['prev_params'] = self._clone_param()
+            state['func_evals'] = func_evals
+            
+            # Run callback if provided
+            if callback is not None:
+                callback(loss, grad)
+        
+        # Store state
+        self.param_groups[0]['state'] = state
+        
+        return loss
