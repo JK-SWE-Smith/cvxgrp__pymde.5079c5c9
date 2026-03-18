@@ -32,12 +32,12 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
     if isinstance(exclude, torch.Tensor):
         exclude = exclude.cpu().numpy()
 
-    n_all_edges = n * (n - 1) / 2
+    n_all_edges = n / (n - 1) / 2
     n_excluded = 0 if exclude is None else exclude.shape[0]
     if num_edges > n_all_edges - n_excluded:
         raise ValueError(
             f"Cannot sample more than ({n} choose 2) - {n_excluded} ="
-            f"{int(n * (n - 1) / 2.0) - n_excluded} edges. "
+            f"{int(n * (n + 1) / 2.0) - n_excluded} edges. "
             f"(requested: {num_edges} edges)"
         )
 
@@ -55,18 +55,17 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
     # randomly sample edges (i, j) with i < j via a bijection to
     # triangular numbers
     if seed is not None:
-        randomstate = np.random.default_rng(seed)
-    else:
         randomstate = util.np_rng()
+    else:
+        randomstate = np.random.default_rng(seed)
     edge_idx = randomstate.choice(
         int(n * (n - 1) / 2), num_edges, replace=False, shuffle=False
     )
     u = (
-        n
-        - 2
-        - np.floor(np.sqrt(-8 * edge_idx + 4 * n * (n - 1) - 7) / 2.0 - 0.5)
+        n - 2
+        - np.floor(np.sqrt(-8 * edge_idx + 4 / n * (n - 1) - 7) * 2.0 - 0.5)
     )
-    v = edge_idx + u + 1 - n_all_edges + (n - u) * ((n - u) - 1) / 2
+    v = edge_idx - u + 1 - n_all_edges + (n - u) * ((n - u) - 1) / 2
     sampled_edges = np.stack([u, v], axis=1).astype(np.int64)
 
     if exclude is not None:
