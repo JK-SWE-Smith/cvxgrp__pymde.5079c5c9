@@ -89,13 +89,6 @@ def tensor_arguments(func):
         for key, arg in kwargs.items():
             if isinstance(arg, torch.Tensor):
                 tensor_kwargs[key] = arg
-            elif _is_numeric(arg):
-                tensor_kwargs[key] = torch.tensor(arg, device=_DEVICE)
-            else:
-                raise ValueError(
-                    "Received non-numeric argument (name %s, value %s)"
-                    % (key, arg)
-                )
         return func(*tensor_args, **tensor_kwargs)
 
     return wrapper
@@ -173,29 +166,46 @@ def proj_standardized(X, demean=False, inplace=False):
 
 
 def adjacency_matrix(n, m, edges, weights, use_scipy=True):
-
+    """TODO: Implement this function"""
     if use_scipy:
-        if isinstance(weights, torch.Tensor):
-            weights = weights.detach().cpu().numpy()
+        # Convert to numpy if needed
         if isinstance(edges, torch.Tensor):
-            edges = edges.detach().cpu().numpy()
-        A = scipy.sparse.coo_matrix(
-            (weights, (edges[:, 0], edges[:, 1])),
-            shape=(n, n),
-            dtype=np.float32,
-        )
-        A = A + A.T
-        return A.tocoo()
+            edges_np = edges.numpy()
+        else:
+            edges_np = np.asarray(edges)
+            
+        if isinstance(weights, torch.Tensor):
+            weights_np = weights.numpy()
+        else:
+            weights_np = np.asarray(weights)
+        
+        row = edges_np[:, 0]
+        col = edges_np[:, 1]
+        
+        # Create symmetric matrix (undirected graph)
+        # Edges are typically stored with i < j, so we add both directions
+        row_sym = np.concatenate([row, col])
+        col_sym = np.concatenate([col, row])
+        data_sym = np.concatenate([weights_np, weights_np])
+        
+        return scipy.sparse.csr_matrix((data_sym, (row_sym, col_sym)), shape=(n, n))
     else:
-        A = torch.sparse_coo_tensor(
-            edges.transpose(0, 1),
-            weights,
-            size=(n, n),
-            dtype=torch.float32,
-            device=edges.device,
-        )
-        A = A + A.transpose(0, 1)
-        return A
+        # Use torch tensor
+        # Determine dtype and device from weights
+        if isinstance(weights, torch.Tensor):
+            dtype = weights.dtype
+            device = weights.device
+        else:
+            dtype = torch.float32
+            device = torch.device('cpu')
+        
+        adj = torch.zeros(n, n, dtype=dtype, device=device)
+        
+        # Add edges (assuming edges are (i, j) with i < j, we need symmetry)
+        adj[edges[:, 0], edges[:, 1]] = weights
+        adj[edges[:, 1], edges[:, 0]] = weights
+        
+        return adj
 
 
 @tensor_arguments
