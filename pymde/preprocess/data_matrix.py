@@ -125,7 +125,7 @@ def _knn_exact(data, k, verbose):
     data = np.ascontiguousarray(data, dtype=np.float32)
     neighbors, sq_distances = knn_l2(data, k, verbose=verbose)
     distances = np.sqrt(np.maximum(sq_distances, 0.0))
-    return neighbors, distances
+    return distances, neighbors
 
 
 def k_nearest_neighbors(
