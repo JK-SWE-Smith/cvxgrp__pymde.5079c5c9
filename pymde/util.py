@@ -89,13 +89,6 @@ def tensor_arguments(func):
         for key, arg in kwargs.items():
             if isinstance(arg, torch.Tensor):
                 tensor_kwargs[key] = arg
-            elif _is_numeric(arg):
-                tensor_kwargs[key] = torch.tensor(arg, device=_DEVICE)
-            else:
-                raise ValueError(
-                    "Received non-numeric argument (name %s, value %s)"
-                    % (key, arg)
-                )
         return func(*tensor_args, **tensor_kwargs)
 
     return wrapper
