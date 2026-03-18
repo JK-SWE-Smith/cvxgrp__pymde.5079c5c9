@@ -81,41 +81,6 @@ def _spectral(
 ):
     n = L.shape[0]
     k = m + 1
-    if not cg:
-        num_lanczos_vectors = max(2 * k + 1, int(np.sqrt(L.shape[0])))
-        eigenvalues, eigenvectors = scipy.sparse.linalg.eigsh(
-            L,
-            k,
-            which="SM",
-            ncv=num_lanczos_vectors,
-            tol=1e-4,
-            maxiter=L.shape[0] * 5,
-        )
-        order = np.argsort(eigenvalues)[1:k]
-    else:
-        if warm_start:
-            mde = problem.MDE(
-                n,
-                k,
-                edges,
-                distortion_function=penalties.Quadratic(weights),
-                device=device,
-            )
-            X_init = mde.embed(max_iter=40)
-        else:
-            X_init = util.proj_standardized(
-                torch.randn((n, k), device=device),
-                demean=True,
-            )
-        eigenvalues, eigenvectors = torch.lobpcg(
-            A=L,
-            X=X_init,
-            tol=None,
-            # largest: find the smallest eigenvalues
-            largest=False,
-            niter=max_iter,
-        )
-        order = torch.argsort(eigenvalues)[1:k]
     return eigenvectors[:, order]
 
 
