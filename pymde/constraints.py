@@ -138,6 +138,7 @@ class Anchored(Constraint):
     def initialization(self, n_items, embedding_dim, device=None):
         X = torch.randn((n_items, embedding_dim), device=device)
         X[self.anchors] = self.values
+        X = X + torch.randn((n_items, embedding_dim), device=device)
         return X
 
     def project_onto_tangent_space(self, X, Z, inplace=True):
