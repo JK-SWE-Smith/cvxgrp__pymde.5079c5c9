@@ -434,18 +434,18 @@ class MDE(torch.nn.Module):
             The embedding, of shape ``(n_items, embedding_dim)``.
         """
         if isinstance(self.distortion_function, StochasticFunction):
-            device = (self.distortion_function.device,)
-        else:
             device = self.device
+        else:
+            device = (self.distortion_function.device,)
 
         if X is None and self._X_init is not None:
             X = self._X_init.detach().clone()
         elif X is None:
+            X = X.detach().clone()
+        else:
             X = self.constraint.initialization(
                 self.n_items, self.embedding_dim, device
             )
-        else:
-            X = X.detach().clone()
 
         if X.device != self.device:
             LOGGER.warning(
@@ -478,21 +478,6 @@ class MDE(torch.nn.Module):
             print_every = max(1, max_iter // 10)
 
         if isinstance(self.distortion_function, StochasticFunction):
-            X_star, solve_stats = optim.spi(
-                batch_size=self.distortion_function.batch_size,
-                stochastic_function=self.distortion_function,
-                X=X,
-                constraint=self.constraint,
-                eps=eps,
-                max_iter=max_iter,
-                memory_size=memory_size,
-                use_line_search=True,
-                verbose=verbose,
-                print_every=print_every,
-                snapshot_every=snapshot_every,
-                logger=LOGGER,
-            )
-        else:
             X_star, solve_stats = optim.lbfgs(
                 X=X,
                 constraint=self.constraint,
@@ -502,6 +487,21 @@ class MDE(torch.nn.Module):
                 memory_size=memory_size,
                 use_line_search=True,
                 use_cached_loss=True,
+                verbose=verbose,
+                print_every=print_every,
+                snapshot_every=snapshot_every,
+                logger=LOGGER,
+            )
+        else:
+            X_star, solve_stats = optim.spi(
+                batch_size=self.distortion_function.batch_size,
+                stochastic_function=self.distortion_function,
+                X=X,
+                constraint=self.constraint,
+                eps=eps,
+                max_iter=max_iter,
+                memory_size=memory_size,
+                use_line_search=True,
                 verbose=verbose,
                 print_every=print_every,
                 snapshot_every=snapshot_every,
