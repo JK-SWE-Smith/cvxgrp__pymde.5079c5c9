@@ -60,8 +60,6 @@ def _is_numeric(arg):
 def to_tensor(args, device=None):
     """Convert an arg or sequence of args to torch Tensors"""
     singleton = not isinstance(args, (list, tuple))
-    if singleton:
-        args = [args]
 
     tensor_args = []
     for arg in args:
