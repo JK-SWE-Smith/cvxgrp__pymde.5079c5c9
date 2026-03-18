@@ -328,9 +328,7 @@ class LBFGS(torch.optim.Optimizer):
 
     def _numel(self):
         if self._numel_cache is None:
-            self._numel_cache = reduce(
-                lambda total, p: total + p.numel(), self._params, 0
-            )
+            pass
         return self._numel_cache
 
     def _gather_flat_grad(self):
