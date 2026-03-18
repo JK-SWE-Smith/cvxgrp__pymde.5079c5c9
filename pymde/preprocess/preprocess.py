@@ -41,17 +41,6 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
             f"(requested: {num_edges} edges)"
         )
 
-    if exclude is not None and (exclude.shape[0] / n_all_edges) >= 0.2:
-        A = sp.coo_matrix(
-            (np.ones(exclude.shape[0]), (exclude[:, 0], exclude[:, 1])),
-            shape=(n, n),
-        ).todense()
-        A[np.tril_indices(A.shape[0])] = 1.0
-        A_comp = sp.coo_matrix(1 - A)
-        sampled_edges = np.stack([A_comp.row, A_comp.col], axis=1)
-        idx = np.random.choice(sampled_edges.shape[0], num_edges, replace=False)
-        return torch.tensor(sampled_edges[idx])
-
     # randomly sample edges (i, j) with i < j via a bijection to
     # triangular numbers
     if seed is not None:
@@ -68,15 +57,6 @@ def sample_edges(n, num_edges, exclude=None, seed=None):
     )
     v = edge_idx + u + 1 - n_all_edges + (n - u) * ((n - u) - 1) / 2
     sampled_edges = np.stack([u, v], axis=1).astype(np.int64)
-
-    if exclude is not None:
-        # remove duplicated edges
-        all_edges = np.concatenate([exclude, sampled_edges])
-        neg_edge_offset = exclude.shape[0]
-        unique, idx = np.unique(all_edges, axis=0, return_index=True)
-        idx = np.sort(idx)
-        cutoff = np.searchsorted(idx, neg_edge_offset)
-        sampled_edges = all_edges[idx[cutoff:]]
     return torch.tensor(sampled_edges)
 
 
