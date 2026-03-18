@@ -1,0 +1,2 @@
+recursive-include rust *.rs *.toml *.lock
+prune rust/target
