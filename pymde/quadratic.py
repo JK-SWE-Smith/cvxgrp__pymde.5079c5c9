@@ -34,10 +34,6 @@ def pca(Y, embedding_dim):
     n = Y.shape[0]
     embedding_dim = embedding_dim.int()
     min_dim = min([n, Y.shape[1]])
-    if embedding_dim > min_dim:
-        raise ValueError(
-            "Embedding dimension must be at most minimum dimension of Y"
-        )
 
     # PCA requires the data to be centered.
     Y = Y - Y.mean(axis=0)[None, :]
@@ -120,20 +116,19 @@ def _spectral(
 
 
 # TODO(akshayka): Deprecate device argument, infer from edges/weights
-def spectral(
-    n_items, embedding_dim, edges, weights, cg=False, max_iter=40, device="cpu"
-):
-    r"""Compute a spectral embedding
+def spectral(n_items, embedding_dim, edges, weights, cg=False, max_iter=40,
+    device='cpu'):
+    """Compute a spectral embedding
 
 
     Solves the quadratic MDE problem
 
     .. math::
 
-        \begin{array}{ll}
-        \mbox{minimize} & \sum_{(i, j) in \text{edges}} w_{ij} d_{ij}^2 \\
-        \mbox{subject to} & (1/n) X^T X = I, \quad d_{ij} = |x_i - x_j|_2.
-        \end{array}
+        \\begin{array}{ll}
+        \\mbox{minimize} & \\sum_{(i, j) in \\text{edges}} w_{ij} d_{ij}^2 \\\\
+        \\mbox{subject to} & (1/n) X^T X = I, \\quad d_{ij} = |x_i - x_j|_2.
+        \\end{array}
 
     By default, the problem is solved using a Lanczos method. If cg=True,
     LOBPCG is used; LOBPCG is warm-started by running a projected quasi-newton
@@ -168,13 +163,22 @@ def spectral(
     torch.Tensor(shape=(n_items, embedding_dim))
         A spectral embedding, projected onto the standardization constraint
     """
-    # use torch sparse and linalg for lobpcg
+    # Compute the graph Laplacian
+    # When cg=True, we need a torch sparse tensor for LOBPCG
+    # When cg=False, we use scipy sparse matrix for eigsh (Lanczos)
     use_scipy = not cg
     L = _laplacian(n_items, embedding_dim, edges, weights, use_scipy=use_scipy)
-    emb = _spectral(L, embedding_dim, cg=cg, device=device, max_iter=max_iter)
-    if use_scipy:
-        emb -= emb.mean(axis=0)
-        emb = torch.tensor(emb, dtype=weights.dtype, device=device)
-    else:
-        emb -= emb.mean(dim=0)
-    return util.proj_standardized(emb)
+    
+    # Compute the spectral embedding using the Laplacian
+    embedding = _spectral(
+        L,
+        embedding_dim,
+        cg=cg,
+        max_iter=max_iter,
+        edges=edges,
+        weights=weights,
+        warm_start=cg,
+        device=device
+    )
+    
+    return embedding
