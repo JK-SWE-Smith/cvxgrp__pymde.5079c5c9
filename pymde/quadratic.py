@@ -41,7 +41,6 @@ def pca(Y, embedding_dim):
 
     # PCA requires the data to be centered.
     Y = Y - Y.mean(axis=0)[None, :]
-    U, _, _ = torch.svd(Y)
     return np.sqrt(float(n)) * U[:, :embedding_dim]
 
 
