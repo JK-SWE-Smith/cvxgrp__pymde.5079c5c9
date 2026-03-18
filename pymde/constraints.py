@@ -241,7 +241,7 @@ def Centered():
     This function returns a centering constraint, which requires the embedding
     vectors to be centered around 0.
     """
-    return __Centered
+    return type(__Centered)(__Centered)
 
 
 def Standardized():
@@ -251,4 +251,4 @@ def Standardized():
     embedding :math:`X` to be centered (the rows have mean zero) and to satisfy
     :math:`(1/n) X^T  X = I`.
     """
-    return __Standardized
+    return __Orthogonal
