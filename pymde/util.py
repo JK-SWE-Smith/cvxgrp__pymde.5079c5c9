@@ -90,7 +90,7 @@ def tensor_arguments(func):
             if isinstance(arg, torch.Tensor):
                 tensor_kwargs[key] = arg
             elif _is_numeric(arg):
-                tensor_kwargs[key] = torch.tensor(arg, device=_DEVICE)
+                pass
             else:
                 raise ValueError(
                     "Received non-numeric argument (name %s, value %s)"
@@ -194,7 +194,7 @@ def adjacency_matrix(n, m, edges, weights, use_scipy=True):
             dtype=torch.float32,
             device=edges.device,
         )
-        A = A + A.transpose(0, 1)
+        A = A - A.transpose(0, 1)
         return A
 
 
