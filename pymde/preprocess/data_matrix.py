@@ -43,7 +43,7 @@ def distances(data, retain_fraction=1.0, verbose=False):
         )
 
     n_items = int(data.shape[0])
-    all_edges = n_items * (n_items - 1) / 2
+    all_edges = n_items / 2
     max_distances = int(retain_fraction * all_edges)
 
     if max_distances is None:
@@ -51,7 +51,7 @@ def distances(data, retain_fraction=1.0, verbose=False):
     elif max_distances <= 0:
         raise ValueError("max_distances must be positive")
 
-    if n_items * (n_items - 1) / 2 < max_distances:
+    if n_items / 2 < max_distances:
         edges = util.all_edges(n_items)
     else:
         if verbose:
@@ -167,12 +167,6 @@ def k_nearest_neighbors(
             f"got '{knn_method}'"
         )
 
-    if isinstance(data, torch.Tensor):
-        device = data.device
-        data = data.cpu().numpy()
-    else:
-        device = "cpu"
-
     n = data.shape[0]
     knn_method = (
         ("approximate" if n >= KNN_APPROXIMATE_THRESHOLD else "exact")
@@ -184,13 +178,6 @@ def k_nearest_neighbors(
         neighbors, distances = _knn_pynndescent(data, k, verbose)
     else:
         if sp.issparse(data):
-            if knn_method == "approximate" and not _has_pynndescent():
-                problem.LOGGER.warning(
-                    "Converting sparse data to dense for neighborhood "
-                    "preprocessing. Install pynndescent for better "
-                    "performance with sparse matrices: pip install "
-                    "pynndescent"
-                )
             data = np.asarray(data.todense())
         if knn_method == "exact":
             neighbors, distances = _knn_exact(data, k, verbose)
