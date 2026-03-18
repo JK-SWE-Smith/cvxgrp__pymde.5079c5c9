@@ -468,12 +468,6 @@ class LBFGS(torch.optim.Optimizer):
                 s = d.mul(t)
                 ys = y.dot(s)  # y*s
                 if ys > 1e-10:
-                    # updating memory
-                    if len(old_dirs) == history_size:
-                        # shift history by one (limited-memory)
-                        old_dirs.pop(0)
-                        old_stps.pop(0)
-                        ro.pop(0)
 
                     # store new direction/step
                     old_dirs.append(y)
@@ -486,9 +480,6 @@ class LBFGS(torch.optim.Optimizer):
                 # compute the approximate (L-BFGS) inverse Hessian
                 # multiplied by the gradient
                 num_old = len(old_dirs)
-
-                if "al" not in state:
-                    state["al"] = [None] * history_size
                 al = state["al"]
 
                 # iteration in L-BFGS loop collapsed to use just one buffer
@@ -512,15 +503,6 @@ class LBFGS(torch.optim.Optimizer):
                 prev_flat_grad.copy_(flat_grad)
             prev_loss = loss
 
-            ############################################################
-            # compute step length
-            ############################################################
-            # reset initial guess for step size
-            if state["n_iter"] == 1:
-                t = min(1.0, 1.0 / flat_grad.abs().sum()) * lr
-            else:
-                t = lr
-
             # directional derivative
             gtd = flat_grad.dot(d)  # g * d
 
@@ -531,20 +513,6 @@ class LBFGS(torch.optim.Optimizer):
             # optional line search: user function
             ls_func_evals = 0
             if line_search_fn is not None:
-                # perform line search, using user function
-                if line_search_fn != "strong_wolfe":
-                    raise RuntimeError("only 'strong_wolfe' is supported")
-                else:
-                    x_init = self._clone_param()
-
-                    def obj_func(x, t, d):
-                        return self._directional_evaluate(
-                            closure, x, t, d, self._project_callback
-                        )
-
-                    loss, flat_grad, t, ls_func_evals = _strong_wolfe(
-                        obj_func, x_init, t, d, loss, flat_grad, gtd
-                    )
                 self._cached_loss = torch.tensor(loss, device=flat_grad.device)
                 self._add_grad(t, d)
                 opt_cond = flat_grad.abs().max() <= tolerance_grad
