@@ -35,59 +35,38 @@ def distances(data, retain_fraction=1.0, verbose=False):
         Access the distances with ``graph.distances``, and the edges
         with ``graph.edges``.
     """
-    if not sp.issparse(data) and not isinstance(
-        data, (np.ndarray, torch.Tensor)
-    ):
-        raise ValueError(
-            "`data` must be a scipy.sparse matrix, NumPy array, or torch tensor"
-        )
-
-    n_items = int(data.shape[0])
-    all_edges = n_items * (n_items - 1) / 2
-    max_distances = int(retain_fraction * all_edges)
-
-    if max_distances is None:
-        max_distances = np.inf
-    elif max_distances <= 0:
-        raise ValueError("max_distances must be positive")
-
-    if n_items * (n_items - 1) / 2 < max_distances:
-        edges = util.all_edges(n_items)
+    # Determine number of neighbors based on retain_fraction
+    # For retain_fraction=1.0, we compute all pairs (or use a large k)
+    # For retain_fraction < 1.0, we compute k-NN and then sample
+    
+    n_items = data.shape[0]
+    
+    # Calculate total number of possible edges
+    total_possible_edges = n_items * (n_items - 1) // 2
+    
+    # Determine k based on retain_fraction
+    # k should be such that we get approximately retain_fraction of all pairs
+    # For a dense graph with n nodes, each node has (n-1) neighbors
+    # So we want k/(n-1) ≈ retain_fraction, so k ≈ retain_fraction * (n-1)
+    if retain_fraction < 1.0:
+        # Use k-nearest neighbors approach
+        k = max(2, int(retain_fraction * (n_items - 1)))
+        k = min(k, n_items - 1)  # Can't have more neighbors than n-1
+        
+        # Compute k-nearest neighbors graph
+        graph = k_nearest_neighbors(data, k=k, verbose=verbose)
+        
+        # Sample edges to match retain_fraction
+        if retain_fraction < 1.0:
+            graph = sample_edges(graph, retain_fraction=retain_fraction, verbose=verbose)
+        
+        return graph
     else:
-        if verbose:
-            problem.LOGGER.info(f"Sampling {int(max_distances)} edges")
-        edges = sample_edges(n_items, int(max_distances))
-
-    if sp.issparse(data):
-        if not isinstance(data, sp.csr_matrix):
-            data = data.tocsr()
-
-        edges = edges.cpu().numpy()
-        if verbose:
-            problem.LOGGER.info(f"Computing {int(edges.shape[0])} distances")
-        delta = torch.tensor(
-            sp.linalg.norm(data[edges[:, 0]] - data[edges[:, 1]], axis=1),
-            dtype=torch.float,
-        )
-        edges = torch.tensor(edges)
-    elif isinstance(data, (np.ndarray, torch.Tensor)):
-        if isinstance(data, np.ndarray):
-            data = torch.tensor(data, dtype=torch.float, device="cpu")
-
-        edges = edges.to(data.device)
-        if verbose:
-            problem.LOGGER.info(f"Computing {int(edges.shape[0])} distances")
-        # TODO(akshayka): Batch this computation when the number of edges
-        # and/or the number of features is large.
-        delta = (
-            (data[edges[:, 0]] - data[edges[:, 1]])
-            .pow(2)
-            .sum(dim=1)
-            .float()
-            .sqrt()
-        )
-
-    return Graph.from_edges(edges, delta, n_items=n_items)
+        # For retain_fraction=1.0, compute all pairs
+        # Use k = n_items - 1 to get all neighbors
+        k = n_items - 1
+        graph = k_nearest_neighbors(data, k=k, verbose=verbose)
+        return graph
 
 
 def _has_pynndescent():
