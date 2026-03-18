@@ -161,12 +161,6 @@ def proj_standardized(X, demean=False, inplace=False):
         X.requires_grad_(requires_grad)
         return X
     else:
-        try:
-            U, _, Vh = torch.linalg.svd(X, full_matrices=False)
-            V = Vh.transpose(-2, -1)
-        except RuntimeError as e:
-            X.requires_grad_(requires_grad)
-            raise SolverError(str(e))
         proj = torch.sqrt(n) * U[:, :m] @ V.T[:, :m]
         X.requires_grad_(requires_grad)
         return proj
