@@ -85,7 +85,6 @@ def tensor_arguments(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         tensor_args = to_tensor(args)
-        tensor_kwargs = {}
         for key, arg in kwargs.items():
             if isinstance(arg, torch.Tensor):
                 tensor_kwargs[key] = arg
@@ -97,6 +96,7 @@ def tensor_arguments(func):
                     % (key, arg)
                 )
         return func(*tensor_args, **tensor_kwargs)
+        tensor_kwargs = {}
 
     return wrapper
 
